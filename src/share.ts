@@ -1,6 +1,7 @@
 // Share links: a page's code, compressed into the part of the URL after '#'.
 // Browsers never send that part to a server, so the link itself carries the page and nothing is uploaded.
 // Format: #s=<z|u><base64url>  (z = deflate-raw compressed JSON, u = uncompressed JSON) of {n: name, s: source}
+import { PAGE_EXT, asPageName } from './pagefile';
 
 /** where the web app lives; links made by the desktop app (or an exported page) point here */
 export const APP_URL = 'https://latexmodeler.app/';
@@ -46,6 +47,6 @@ export async function readShare(hash: string): Promise<{ name: string; source: s
   const json = m[1] === 'z' ? await pipe(bytes, new DecompressionStream('deflate-raw'), MAX_SOURCE * 2) : bytes;
   const o = JSON.parse(new TextDecoder().decode(json));
   if (!o || typeof o.s !== 'string' || o.s.length > MAX_SOURCE) throw new Error('not a valid shared page');
-  const name = (typeof o.n === 'string' && o.n.trim() ? o.n.trim() : 'shared.bd').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80);
-  return { name: /\.bd$/.test(name) ? name : name + '.bd', source: o.s };
+  const name = (typeof o.n === 'string' && o.n.trim() ? o.n.trim() : 'shared' + PAGE_EXT).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80);
+  return { name: asPageName(name), source: o.s };
 }

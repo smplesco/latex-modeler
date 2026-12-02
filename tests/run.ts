@@ -91,7 +91,7 @@ for (const src of ANTI) {
 }
 for (const src of ['e^{-x^2}', '\\frac{\\sin x}{x}', '\\cos(x^2)']) { n++; if (antiderivative(parseLatex(src)[0], 'x')) { fail++; console.log(`✗ integral  ${src}: claimed an elementary antiderivative`); } else console.log(`✓ no elementary antiderivative: ${src}`); }
 // the hand-written examples and templates must run too, at several times
-const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : e.name.endsWith('.bd') ? [d + '/' + e.name] : []);
+const walk = (d: string): string[] => readdirSync(d, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(d + '/' + e.name) : e.name.endsWith('.lmdl') ? [d + '/' + e.name] : []);
 for (const f of [...walk('src/examples'), ...walk('src/templates')]) {
   n++;
   try {
@@ -112,7 +112,7 @@ for (const f of [...walk('src/examples'), ...walk('src/templates')]) {
   check('slider value is clamped', runProgram(sl, 0, { ...M, sliders: { a: 99 } }).prims[0].p[0] === 5);
   check('controls are listed', runProgram(sl, 0, M).controls.map(c => c.kind).join() === 'slider,toggle');
   let threw = false; try { runProgram('a = slider("a", 1, 2, 1)', 0, M); } catch { threw = true; } check('slider with max < min is an error', threw);
-  const deck = readFileSync('src/templates/deck.bd', 'utf8');
+  const deck = readFileSync('src/templates/deck.lmdl', 'utf8');
   const counts = [0, 1, 2, 3].map(k => runProgram(deck, 1, { ...M, slide: k }));
   check('deck has 4 slides with titles', counts[0].slides.map(s => s.title).join('|') === 'Title|The idea|A picture|Thank you');
   check('each slide draws its own marks', new Set(counts.map(c => c.prims.filter(p => p.kind === 'tex').map(p => p.src).join('|'))).size === 4);
@@ -136,7 +136,7 @@ for (const f of readdirSync('tests/tikz').filter(f => f.endsWith('.tex'))) {
     const r = importTikZ(readFileSync('tests/tikz/' + f, 'utf8'));
     const marks = runProgram(r.code, 0, { measure: () => 10 }).prims.length;
     if (marks < 3) throw new Error('only ' + marks + ' marks');
-    if (/\\\\[a-zA-Z]/.test(r.code)) throw new Error('a doubled backslash in the code: .bd strings are raw');
+    if (/\\\\[a-zA-Z]/.test(r.code)) throw new Error('a doubled backslash in the code: page strings are raw');
     console.log(`✓ tikz      ${String(marks).padStart(5)} marks  ${f}${r.warnings.length ? '  (notes: ' + r.warnings.join('; ') + ')' : ''}`);
   } catch (e: any) { fail++; console.log(`✗ tikz ${f}: ${e.line ? 'line ' + e.line + ': ' : ''}${e.message}`); }
 }

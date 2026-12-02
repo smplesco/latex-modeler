@@ -4,6 +4,7 @@ import { TEMPLATES, EXAMPLES, FOLDERS, SIZE_CHOICES, blankPage, type LibItem } f
 import { PAGE_STYLES, STAGES } from '../lang/pages';
 import type { Thumbs } from './thumbs';
 import { BOARD_URL, BOARD_THEMES, recentBoards, ago, boardSketch } from './boards';
+import { PAGE_EXT } from '../pagefile';
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
@@ -42,7 +43,7 @@ export class Home {
         <p>Start from a template, open an example, or type an equation and LaTeX Modeler builds the page for you.</p>
         <div class="heq"><span class="sig">∑</span><input id="hEq" spellcheck="false" autocomplete="off" placeholder="type LaTeX, e.g.  z = \\sin\\sqrt{x^2+y^2}  and press Enter"><button class="vbtn" id="hWrite" title="Write the equation by hand">✎ Write</button><button class="vbtn primary" id="hGo">Model it</button></div>
         <div class="hchips"><span class="lead">try:</span>${this.host.quickEquations.map((q, i) => `<button class="chip" data-q="${i}" title="${esc(q.tex)}">${esc(q.label)}</button>`).join('')}
-          <span class="lead" style="margin-left:auto">have a .bd file? <button class="hlink" id="hFile">Open it…</button> · <button class="hlink" id="hTikz" title="Paste TikZ or pgfplots code and get an editable 3D page">Import TikZ…</button></span></div>
+          <span class="lead" style="margin-left:auto">have a page file? <button class="hlink" id="hFile">Open it…</button> · <button class="hlink" id="hTikz" title="Paste TikZ or pgfplots code and get an editable 3D page">Import TikZ…</button></span></div>
       </div>
       <section id="hOpen"></section>
       <section>
@@ -63,7 +64,7 @@ export class Home {
     </div>`;
     // templates + one "blank page in any format" card
     const tpl = this.el.querySelector('#hTpl')!;
-    for (const t of TEMPLATES) tpl.appendChild(this.card(t.title, t.about, t.format, t.src, () => this.host.create(t.file === 'blank.bd' ? 'untitled.bd' : t.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.bd', t.src)));
+    for (const t of TEMPLATES) tpl.appendChild(this.card(t.title, t.about, t.format, t.src, () => this.host.create(t.file === 'blank' + PAGE_EXT ? 'untitled' + PAGE_EXT : t.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + PAGE_EXT, t.src)));
     const blank = document.createElement('div'); blank.className = 'card custom';
     blank.innerHTML = `<div class="th"></div><div class="meta"><div class="t">Blank page, your format</div>
       <div class="opts"><label>Size<select data-o="size">${sizes}</select></label><label>Paper<select data-o="style">${styles}</select></label><label>Stage<select data-o="stage">${stages}</select></label></div>
@@ -72,8 +73,8 @@ export class Home {
     const cur = () => blankPage(sel('size').value, sel('style').value, sel('stage').value);
     const repaint = () => { const th = blank.querySelector<HTMLElement>('.th')!; th.dataset.src = cur(); this.paint(th.parentElement!); };
     blank.querySelectorAll('select').forEach(s => s.addEventListener('change', repaint));
-    blank.querySelector('button')!.onclick = () => this.host.create('untitled.bd', cur());
-    blank.querySelector<HTMLElement>('.th')!.onclick = () => this.host.create('untitled.bd', cur());
+    blank.querySelector('button')!.onclick = () => this.host.create('untitled' + PAGE_EXT, cur());
+    blank.querySelector<HTMLElement>('.th')!.onclick = () => this.host.create('untitled' + PAGE_EXT, cur());
     tpl.appendChild(blank);
     (blank.querySelector('.th') as HTMLElement).dataset.src = cur(); this.io.observe(blank);
     // equation box

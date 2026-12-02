@@ -4,22 +4,23 @@ import { readTextFile, writeTextFile, writeFile } from '@tauri-apps/plugin-fs';
 import { invoke } from '@tauri-apps/api/core';
 import { getCurrentWindow } from '@tauri-apps/api/window';
 import type { Platform, OpenedFile } from './index';
+import { PAGE_EXTS, newPageName } from '../pagefile';
 
-const BD = [{ name: 'LaTeX Modeler page', extensions: ['bd'] }];
+const PAGES = [{ name: 'LaTeX Modeler page', extensions: PAGE_EXTS }];
 const base = (p: string) => p.split(/[\\/]/).pop() || p;
 
 export function tauriPlatform(): Platform {
   return {
     kind: 'desktop',
     async openFile(): Promise<OpenedFile | null> {
-      const p = await open({ multiple: false, directory: false, filters: [...BD, { name: 'TikZ or pgfplots (import)', extensions: ['tex', 'tikz'] }, { name: 'All files', extensions: ['*'] }] });
+      const p = await open({ multiple: false, directory: false, filters: [...PAGES, { name: 'TikZ or pgfplots (import)', extensions: ['tex', 'tikz'] }, { name: 'All files', extensions: ['*'] }] });
       if (!p || Array.isArray(p)) return null;
       return { name: base(p), path: p, text: await readTextFile(p) };
     },
     async saveFile(name, text, path, saveAs) {
       let target = path;
       if (!target || saveAs) {
-        const p = await save({ defaultPath: name.endsWith('.bd') ? name : name + '.bd', filters: BD });
+        const p = await save({ defaultPath: newPageName(name), filters: PAGES });
         if (!p) return null;
         target = p;
       }

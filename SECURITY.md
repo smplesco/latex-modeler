@@ -36,7 +36,7 @@ Report it privately through GitHub instead:
 1. Go to this repository's **Security** tab.
 2. Click **Report a vulnerability**.
 3. Describe what you found, how to reproduce it, and what someone could do
-   with it. A sample `.bd`, `.screenboard` or exported file, or a short screen
+   with it. A sample `.lmdl`, `.screenboard` or exported file, or a short screen
    recording, helps a lot.
 
 What to expect:
@@ -56,7 +56,7 @@ Please give me a reasonable chance to fix a problem before sharing it publicly.
 
 Things I especially want to hear about:
 
-- A `.bd` page, share link, `.screenboard` file, library backup
+- A `.lmdl` (or older `.bd`) page, share link, `.screenboard` file, library backup
   (`.screenboard-backup`), pasted content, dropped file or file shared from
   another app that runs code, reads data it shouldn't, or makes the app contact
   another website when opened.
@@ -82,7 +82,7 @@ Things I especially want to hear about:
 - **Exports** (HTML, video, images, 3D models) are made on your device and
   downloaded. Nothing is uploaded.
 - **Ink** (pen, highlighter) you draw on a page is kept with that page in this
-  browser's storage, and goes wherever the page goes: its `.bd` file, share link,
+  browser's storage, and goes wherever the page goes: its `.lmdl` file, share link,
   interactive HTML export and SVG export. In a file it is one last comment line
   (`//@ink` followed by a list of strokes). Reading it back only accepts known
   fields, plain `#rrggbb` colours and numbers within limits; anything else is

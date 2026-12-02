@@ -1,4 +1,4 @@
-// three.js page viewer: turns .bd primitives into a 3D scene with a paper sheet,
+// three.js page viewer: turns page primitives into a 3D scene with a paper sheet,
 // orbit / ortho cameras, billboarded labels and click-to-source picking.
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';

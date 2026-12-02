@@ -1,4 +1,4 @@
-// Runtime values of the .bd language.
+// Runtime values of the page language (.lmdl files).
 
 export class BdError extends Error {
   line: number;

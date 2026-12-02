@@ -1,4 +1,4 @@
-// Tree-walking evaluator for .bd programs.
+// Tree-walking evaluator for page programs (.lmdl files).
 import { BdError, Vec, Mat, Closure, binop, truthy, typeName, isObj } from './values';
 import { lex, Parser } from './parser';
 import { makeBuiltins, PAGE_STYLES } from './builtins';

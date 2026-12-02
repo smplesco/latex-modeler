@@ -10,6 +10,7 @@ import { APP_URL, shareFragment } from './share';
 import { Ink, type Stroke } from './render/ink';
 import { joinInk } from './inkfile';
 import { ControlPanel } from './ui/controls';
+import { PAGE_EXT, pageBase } from './pagefile';
 
 declare global { interface Window { __LATEX_MODELER_DOC?: { name: string; source: string; exported?: string; ink?: Stroke[] } } }
 
@@ -34,8 +35,8 @@ html,body{margin:0;height:100%;background:#202124;color:#d7dde4;font:13px Inter,
 
 async function main() {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
-  const doc = window.__LATEX_MODELER_DOC ?? { name: 'page.bd', source: 'page("A4")\ntex("\\\\text{No page embedded}", (105, 200))' };
-  const title = doc.name.replace(/\.bd$/, '');
+  const doc = window.__LATEX_MODELER_DOC ?? { name: 'page' + PAGE_EXT, source: 'page("A4")\ntex("\\\\text{No page embedded}", (105, 200))' };
+  const title = pageBase(doc.name);
   document.title = title + ' — LaTeX Modeler';
   document.body.innerHTML = `
   <div id="bp">

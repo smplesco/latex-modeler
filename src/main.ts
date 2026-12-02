@@ -28,6 +28,7 @@ import { joinInk, splitInk, inkSVG } from './inkfile';
 import { record, supportedFormats, type RecFormat } from './render/record';
 import type { Explorer } from './explore/explorer';
 import { FigureChips, type ExploreTarget } from './explore/chips';
+import { PAGE_EXT, pageBase, libKeyNow } from './pagefile';
 
 const $ = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -55,10 +56,12 @@ function loadSession() {
     if (typeof d.inkSaved !== 'string') delete d.inkSaved;
     if (d.example) {
       // older versions kept every example open by name; now examples open only when asked, from their folder
-      d.src ??= LIBRARY.find(e => e.file === d.name)?.key;
+      if (typeof d.src === 'string') d.src = libKeyNow(d.src);         // library files were .bd before they became .lmdl
+      d.src ??= LIBRARY.find(e => pageBase(e.file) === pageBase(d.name))?.key;
       const orig = original(d);
       if (orig === undefined) { d.example = false; d.saved = ''; }      // the example is gone: keep the edits as an unsaved page
       else if (migrating && d.text === orig) continue;                  // examples the old version opened by itself
+      else { const it = byKey(d.src); if (it && pageBase(d.name) === pageBase(it.file)) d.name = it.file; }   // its tab shows today's file name
     }
     docs.push(d);
   }
@@ -74,7 +77,7 @@ function fileDoc(name: string, text: string, path?: string) {
   const { code, ink } = splitInk(text);
   return { name, text: code, path, extra: ink ? { ink, inkSaved: JSON.stringify(ink) } : {} };
 }
-const slug = (name: string) => name.replace(/\.bd$/, '').replace(/[^A-Za-z0-9-]/g, '-');
+const slug = (name: string) => pageBase(name).replace(/[^A-Za-z0-9-]/g, '-');
 
 // ------------------------------------------------------------------ UI objects
 let platform: Platform;
@@ -89,7 +92,7 @@ const getExplorer = () => (explorerLoad ??= import('./explore/explorer').then(m 
   source: () => editor.value,
   time: () => tCur,
   measure: measureTex,
-  title: () => doc()?.name ?? 'page.bd',
+  title: () => doc()?.name ?? 'page' + PAGE_EXT,
   hooks: () => ({ sliders: doc()?.vals, slide: doc()?.slide ?? 0 }),
   writeBack: (name, value, line) => {
     const lines = editor.value.split('\n'); const L = lines[line - 1] ?? '';
@@ -117,7 +120,7 @@ function updateTabs() {
     const el = document.createElement('div');
     el.className = 'tab' + (d.id === current ? ' act' : '') + (isDirty(d) ? ' modified' : '');
     el.title = d.example ? `example · ${d.src?.replace(/^examples\//, '')}` : d.path ?? 'not saved to a file yet';
-    el.innerHTML = `<span class="ic">bd</span><span>${esc(d.name)}</span><span class="x" title="Close"><span>×</span></span>`;
+    el.innerHTML = `<span class="ic">lmdl</span><span>${esc(d.name)}</span><span class="x" title="Close"><span>×</span></span>`;
     el.onclick = (e) => { if ((e.target as HTMLElement).closest('.x')) { closeDoc(d); return; } openDoc(d.id); };
     el.onauxclick = (e) => { if (e.button === 1) { e.preventDefault(); closeDoc(d); } };   // middle-click closes, like a browser
     tabs.appendChild(el);
@@ -226,7 +229,8 @@ addEventListener('message', e => {
 });
 
 function addDoc(name: string, text: string, path?: string, saved = text, extra: Partial<Doc> = {}) {
-  let n = name, k = 2; while (docs.some(d => d.name === n && d.path === path)) n = name.replace(/(-\d+)?(\.bd)?$/, `-${k++}.bd`);
+  let n = name, k = 2; const [, stem, , ext] = /^(.*?)(-\d+)?(\.(?:lmdl|bd))?$/i.exec(name)!;
+  while (docs.some(d => d.name === n && d.path === path)) n = `${stem}-${k++}${ext ?? PAGE_EXT}`;
   const d: Doc = { id: 'd' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), name: n, text, saved, path, ...extra };
   docs.push(d); openDoc(d.id); return d;
 }
@@ -525,8 +529,8 @@ async function modelIt() {
   // reuse an untouched model tab instead of piling up tabs
   const reuse = docs.find(d => d.id === current && !d.path && !d.example && d.text === d.saved && /^model-/.test(d.name));
   modelWarnings = r.warnings;
-  if (reuse) { reuse.name = `model-${slug}.bd`; reuse.text = reuse.saved = r.code!; openDoc(reuse.id); }
-  else addDoc(`model-${slug}.bd`, r.code!, undefined, r.code!);
+  if (reuse) { reuse.name = `model-${slug}${PAGE_EXT}`; reuse.text = reuse.saved = r.code!; openDoc(reuse.id); }
+  else addDoc(`model-${slug}${PAGE_EXT}`, r.code!, undefined, r.code!);
   followCam = true; $('bCam').classList.add('on');
   flashStatus(`modelled as: ${r.detected}`);
   setTimeout(() => { modelWarnings = []; }, 0);
@@ -536,7 +540,7 @@ async function modelIt() {
 $('bNew').onclick = () => { showHome(); requestAnimationFrame(() => home.scrollToTemplates()); };
 $('bOpen').onclick = async () => {
   try { const f = await platform.openFile(); if (!f) return; const ex = docs.find(d => d.path && d.path === f.path); if (ex) { openDoc(ex.id); return; }
-    if (/\.(tex|tikz)$/i.test(f.name)) { await importTikzText(f.text, f.name.replace(/\.(tex|tikz)$/i, '.bd')); return; }
+    if (/\.(tex|tikz)$/i.test(f.name)) { await importTikzText(f.text, f.name.replace(/\.(tex|tikz)$/i, PAGE_EXT)); return; }
     const fd = fileDoc(f.name, f.text, f.path); addDoc(fd.name, fd.text, fd.path, fd.text, fd.extra); }
   catch (e: any) { toast('open failed: ' + (e.message || e)); }
 };
@@ -546,8 +550,8 @@ const exportMenu = $('exportMenu');
 $('bExport').onclick = (e) => { if ((e.target as HTMLElement).closest('.menu')) return; exportMenu.classList.toggle('show'); };
 document.addEventListener('click', e => { if (!(e.target as HTMLElement).closest('#bExport')) exportMenu.classList.remove('show'); });
 exportMenu.querySelectorAll<HTMLElement>('div').forEach(el => el.onclick = (e) => { e.stopPropagation(); exportMenu.classList.remove('show'); doExport(el.dataset.x!); });
-const baseName = () => (doc()?.name ?? 'page').replace(/\.bd$/, '');
-const docName = () => doc()?.name ?? 'page.bd';
+const baseName = () => pageBase(doc()?.name ?? 'page');
+const docName = () => doc()?.name ?? 'page' + PAGE_EXT;
 async function doExport(kind: string) {
   if (!current) { toast('open a page first'); return; }
   if (!lastCtx) { toast('fix the errors first'); return; }
@@ -637,7 +641,7 @@ async function buildStandaloneHTML(name: string, source: string, mode: 'full' | 
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(name.replace(/\.bd$/, ''))} — LaTeX Modeler</title>
+<title>${esc(pageBase(name))} — LaTeX Modeler</title>
 <!-- Exported from LaTeX Modeler. ${mode === 'full' ? 'Everything needed is inside this file: open it in any modern browser, no internet required.' : 'Compact export: the LaTeX labels are pre-rendered inside this file; only new labels (e.g. after zooming in the explorer) need an internet connection.'} -->
 <!-- LaTeX Modeler player © smplesco, all rights reserved. Includes MathJax (Apache License 2.0, © The MathJax Consortium, https://www.mathjax.org) and three.js (MIT License, © three.js authors, https://threejs.org). The page content belongs to its author. -->
 <script>window.MathJax={loader:{load:[]},svg:{fontCache:'none'},options:{enableMenu:false,renderActions:{assistiveMml:[]}},startup:{typeset:false}};</script>
@@ -768,7 +772,7 @@ async function exportTikzDialog() {
   $('xCopy').onclick = async () => { try { await navigator.clipboard.writeText(code); toast('TikZ code copied'); } catch { toast('copy was blocked: download the file instead'); } };
   $('xDl').onclick = () => platform.exportFile(baseName() + '.tex', code, 'application/x-tex').then(ok => { if (ok && platform.kind === 'desktop') toast('exported ' + baseName() + '.tex'); });
 }
-async function importTikzText(text: string, name = 'imported-tikz.bd') {
+async function importTikzText(text: string, name = 'imported-tikz' + PAGE_EXT) {
   try {
     const { importTikZ } = await import('./import/tikz');
     const r = importTikZ(text);
@@ -821,7 +825,7 @@ window.addEventListener('hashchange', () => {
   if (/^#s=/.test(location.hash)) { openShared(location.hash); return; }
   let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { return; }
   if (!h) { if (current) showHome(); return; }
-  const open = docs.find(d => slug(d.name) === h), ex = LIBRARY.find(e => slug(e.file) === h || e.key === h);
+  const open = docs.find(d => slug(d.name) === h), ex = LIBRARY.find(e => slug(e.file) === h || e.key === libKeyNow(h));
   if (open) { if (open.id !== current) openDoc(open.id); } else if (ex) openExample(ex);
 });
 
@@ -1043,7 +1047,7 @@ function startWatching(target: { id: string; key: string }) {
   const bar = $('watchBar');
   w.onStatus = () => {
     bar.classList.toggle('live', w.status === 'live');
-    $('watchMsg').textContent = w.status === 'connecting' ? 'Connecting to the presenter…' : w.status === 'live' ? `Live: ${doc()?.name.replace(/\.bd$/, '') ?? ''}` : w.status === 'ended' ? 'The presenter ended the session. You can keep a copy.' : "Couldn't reach the presenter. The link may be old, or the session has ended.";
+    $('watchMsg').textContent = w.status === 'connecting' ? 'Connecting to the presenter…' : w.status === 'live' ? `Live: ${pageBase(doc()?.name ?? '')}` : w.status === 'ended' ? 'The presenter ended the session. You can keep a copy.' : "Couldn't reach the presenter. The link may be old, or the session has ended.";
   };
   w.onDoc = dd => {
     const { code, ink: strokes } = splitInk(dd.source);
@@ -1111,7 +1115,7 @@ async function boot() {
     let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* ignore */ }
     if (h) {
       const open = docs.find(d => slug(d.name) === h);
-      const ex = LIBRARY.find(e => slug(e.file) === h || e.key === h);
+      const ex = LIBRARY.find(e => slug(e.file) === h || e.key === libKeyNow(h));
       if (open) target = open.id; else if (ex) openExample(ex);
     }
   }
@@ -1121,6 +1125,6 @@ async function boot() {
   else if (target) openDoc(target);
   else if (!current && !(shareHash && await openShared(shareHash))) showHome();
   requestAnimationFrame(frame);
-  (window as any).__bdraw = { get explorer() { return explorer; }, openExplore, chips, compile, setTime, viewer, get autoModel() { return modeller?.autoModel; }, modelIt, get problems() { return problems; }, get ctx() { return lastCtx; }, exportSVG: () => lastCtx && exportSVG(lastCtx), openDoc, docs: () => docs, editor, get live() { return live; }, setSlide, load: (c: string) => addDoc('test.bd', c, undefined, c), showHome, home, thumbs, openExample };
+  (window as any).__bdraw = { get explorer() { return explorer; }, openExplore, chips, compile, setTime, viewer, get autoModel() { return modeller?.autoModel; }, modelIt, get problems() { return problems; }, get ctx() { return lastCtx; }, exportSVG: () => lastCtx && exportSVG(lastCtx), openDoc, docs: () => docs, editor, get live() { return live; }, setSlide, load: (c: string) => addDoc('test' + PAGE_EXT, c, undefined, c), showHome, home, thumbs, openExample };
 }
 boot().catch(e => { const l = $('loading'); if (l) l.innerHTML = `<div style="color:#f88;padding:20px">Failed to start: ${esc(String(e?.message || e))}</div>`; console.error(e); });

@@ -1,4 +1,4 @@
-// Lexer + parser for the .bd language.
+// Lexer + parser for the page language (.lmdl files).
 import { BdError } from './values';
 
 export const KEYWORDS = new Set(['for', 'in', 'if', 'else', 'true', 'false']);

@@ -1,4 +1,4 @@
-// Built-in functions of the .bd language: math, transforms, document and marks.
+// Built-in functions of the page language (.lmdl files): math, transforms, document and marks.
 import { Vec, Mat, binop, isObj, typeName, show } from './values';
 import { plotBuiltins } from './plots';
 import { extraBuiltins } from './extras';

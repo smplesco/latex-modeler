@@ -1,9 +1,10 @@
 // The built-in library: page templates and example pages, read from src/templates and src/examples/<folder>.
 // Each file starts with "// Title — what it shows"; the page() line gives its format.
 import { PAGES, PAGE_STYLES, STAGES } from './lang/pages';
+import { pageBase, libKeyNow } from './pagefile';
 
 export interface LibItem {
-  /** stable key: "templates/notes.bd", "examples/physics/projectile.bd" */
+  /** stable key: "templates/notes.lmdl", "examples/physics/projectile.lmdl" */
   key: string; kind: 'template' | 'example';
   folder: string; file: string; title: string; about: string; src: string;
   /** e.g. "A4 · Lined · Desk" */
@@ -28,18 +29,19 @@ function parse(key: string, src: string, kind: LibItem['kind']): LibItem {
   const parts = key.split('/'); const file = parts[parts.length - 1];
   const folder = kind === 'example' ? parts[parts.length - 2] : 'templates';
   const head = /^\/\/\s*(.+?)\s+—\s+(.+)$/.exec(src.split('\n')[0] || '');
-  const title = head ? head[1] : file.replace(/\.bd$/, '').replace(/-/g, ' ');
+  const title = head ? head[1] : pageBase(file).replace(/-/g, ' ');
   return { key, kind, folder, file, title, about: head ? head[2] : '', src, format: formatOf(src) };
 }
 
 const raw = (g: Record<string, unknown>) => Object.entries(g as Record<string, string>).map(([k, v]) => [k.replace(/^\.\//, ''), v] as const);
-export const TEMPLATES: LibItem[] = raw(import.meta.glob('./templates/*.bd', { query: '?raw', import: 'default', eager: true }))
+export const TEMPLATES: LibItem[] = raw(import.meta.glob('./templates/*.lmdl', { query: '?raw', import: 'default', eager: true }))
   .map(([k, v]) => parse(k, v, 'template'))
-  .sort((a, b) => TEMPLATE_ORDER.indexOf(a.file.replace(/\.bd$/, '')) - TEMPLATE_ORDER.indexOf(b.file.replace(/\.bd$/, '')));
-export const EXAMPLES: LibItem[] = raw(import.meta.glob('./examples/**/*.bd', { query: '?raw', import: 'default', eager: true }))
+  .sort((a, b) => TEMPLATE_ORDER.indexOf(pageBase(a.file)) - TEMPLATE_ORDER.indexOf(pageBase(b.file)));
+export const EXAMPLES: LibItem[] = raw(import.meta.glob('./examples/**/*.lmdl', { query: '?raw', import: 'default', eager: true }))
   .map(([k, v]) => parse(k, v, 'example'))
-  .sort((a, b) => FOLDERS.findIndex(f => f[0] === a.folder) - FOLDERS.findIndex(f => f[0] === b.folder) || (a.file === 'first-page.bd' ? -1 : b.file === 'first-page.bd' ? 1 : a.title.localeCompare(b.title)));
-export const byKey = (key: string | undefined) => (key ? EXAMPLES.find(e => e.key === key) ?? TEMPLATES.find(e => e.key === key) : undefined);
+  .sort((a, b) => FOLDERS.findIndex(f => f[0] === a.folder) - FOLDERS.findIndex(f => f[0] === b.folder) || (a.file === 'first-page.lmdl' ? -1 : b.file === 'first-page.lmdl' ? 1 : a.title.localeCompare(b.title)));
+/** a library page by key (keys saved by older versions end in .bd and still work) */
+export const byKey = (key: string | undefined) => { if (!key) return undefined; const k = libKeyNow(key); return EXAMPLES.find(e => e.key === k) ?? TEMPLATES.find(e => e.key === k); };
 
 // ---- a blank page in any format
 export const SIZE_CHOICES: [string, string][] = [['A4', 'A4'], ['A4 landscape', 'A4 landscape'], ['A5', 'A5'], ['A5 landscape', 'A5 landscape'], ['A3', 'A3'], ['letter', 'Letter'], ['slide', 'Slide 16:9'], ['square', 'Square']];

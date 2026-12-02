@@ -1,5 +1,5 @@
 // A small computer-algebra core: expression trees, simplification, differentiation,
-// LaTeX / .bd code printing and numeric compilation.
+// LaTeX / page-code printing and numeric compilation.
 import { gamma, fact, erf } from '../lang/builtins';
 
 export type Node =
@@ -453,7 +453,7 @@ export function toTex(n: Node, prec = 0): string {
   }
 }
 
-// ---------------------------------------------------------------- .bd code printing
+// ---------------------------------------------------------------- page code printing
 const FN_CODE: Record<string, string> = { ln: 'log', asin: 'asin', acos: 'acos', atan: 'atan', norm: 'len' };
 export type Namer = (n: string) => string;
 export function toCode(n: Node, name: Namer, prec = 0): string {

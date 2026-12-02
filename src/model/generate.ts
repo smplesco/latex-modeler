@@ -1,4 +1,4 @@
-// Auto-modeller: LaTeX → classification → analysis → an editable .bd page.
+// Auto-modeller: LaTeX → classification → analysis → an editable .lmdl page.
 import { parseLatex } from './latex';
 import {
   Node, N, S, add, mul, neg, sub, pow, fn, simplify, freeSyms, symTex, toTex, toCode, tryDiff, compile, compCond, hasFn, TRIG,

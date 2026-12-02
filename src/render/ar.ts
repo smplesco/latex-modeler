@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Viewer } from './viewer';
 import { toUSDZ } from './export3d';
+import { pageBase } from '../pagefile';
 
 export type ARKind = 'webxr' | 'quicklook' | null;
 
@@ -17,7 +18,7 @@ export async function arSupport(): Promise<ARKind> {
 export async function quickLook(viewer: Viewer, name: string) {
   const data = await toUSDZ(viewer.content);
   const url = URL.createObjectURL(new Blob([data as BlobPart], { type: 'model/vnd.usdz+zip' }));
-  const a = document.createElement('a'); a.rel = 'ar'; a.href = url; a.download = name.replace(/\.bd$/, '') + '.usdz';
+  const a = document.createElement('a'); a.rel = 'ar'; a.href = url; a.download = pageBase(name) + '.usdz';
   a.appendChild(document.createElement('img'));   // Quick Look needs the link to wrap an image
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);

@@ -74,7 +74,7 @@ function evalEx(e: Ex, env: Record<string, number> = {}): number {
     }
   }
 }
-/** the same expression in .bd syntax (where angles are radians), with TikZ variables renamed */
+/** the same expression in page-language syntax (where angles are radians), with TikZ variables renamed */
 function toBd(e: Ex, vars: Record<string, string>): string {
   const p = (x: Ex) => { const s = toBd(x, vars); return x.k === 'b' || (x.k === 'u') ? `(${s})` : s; };
   switch (e.k) {
@@ -170,7 +170,7 @@ function parseOpts(s: string, warn: (m: string) => void, base: Style = { extra: 
 
 // ---------------------------------------------------------------- code writer
 const fmt = (v: number) => { const r = +v.toFixed(3); return Object.is(r, -0) ? '0' : String(r); };
-// .bd strings are raw (a backslash is just a backslash); only \" is special
+// page-language strings are raw (a backslash is just a backslash); only \" is special
 const q = (s: string) => '"' + s.replace(/\n/g, ' ').replace(/"/g, '\\"').replace(/\\$/, '\\ ') + '"';
 /** "Point $A$ is here" → \text{Point }A\text{ is here} */
 function nodeTex(s: string): string {

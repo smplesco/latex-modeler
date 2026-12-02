@@ -1,6 +1,7 @@
 // Live presenting: the presenter's browser connects straight to each viewer's browser (WebRTC through PeerJS).
 // Viewers get the page code once, then small updates: the slide, the time, slider values, the camera and ink.
 // The link carries a random key; a viewer who doesn't know it is disconnected straight away.
+import { PAGE_EXT } from './pagefile';
 
 const PEERJS_URL = './board/lib/peerjs.min.js';
 const CHUNK = 16000, MAX_DOC = 1_500_000;
@@ -147,7 +148,7 @@ export class LiveViewer {
   }
   private msg(m: any) {
     if (m?.t === 'doc' && m.doc && typeof m.doc.source === 'string' && m.doc.source.length <= MAX_DOC) {
-      const name = (typeof m.doc.name === 'string' && m.doc.name.trim() ? m.doc.name.trim() : 'live.bd').replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80);
+      const name = (typeof m.doc.name === 'string' && m.doc.name.trim() ? m.doc.name.trim() : 'live' + PAGE_EXT).replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80);
       if (this.status !== 'live') this.set('live');
       this.onDoc?.({ name, source: m.doc.source });
     } else if (m?.t === 'state') { const s = cleanState(m.s); if (s) this.onState?.(s); }

@@ -8359,7 +8359,7 @@ $('lmDone').onclick = ()=> closeModel(true);
 $('lmReset').onclick = ()=>{ const o = LMF.live; if(!o) return; const L = LMF.frame.contentWindow.LMFigure; const sp = Object.assign({}, L.spec() || o.model); delete sp.cam; L.show(sp); };
 $('lmOpen').onclick = async ()=>{
   const o = LMF.live; if(!o) return; const L = LMF.frame.contentWindow.LMFigure;
-  const name = (o.model.name || 'board-figure').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.bd';
+  const name = (o.model.name || 'board-figure').replace(/\.(lmdl|bd)$/i, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') + '.lmdl';
   window.open(await L.openLink(name, o.model.src), '_blank', 'noopener');
 };
 $('lmPlay').onclick = ()=>{
@@ -8409,7 +8409,7 @@ async function openModelPicker(){
       list.appendChild(row);
     }
   };
-  const mine = L.openPages().map(d=>({title:d.name, about:'open in LaTeX Modeler', src:d.text}));
+  const mine = L.openPages().map(d=>({title:d.name.replace(/\.(lmdl|bd)$/i, ''), about:'open in LaTeX Modeler', src:d.text}));
   group('Your pages', mine);
   const lib = L.library();
   group('Examples', lib.filter(e=>e.kind==='example'));

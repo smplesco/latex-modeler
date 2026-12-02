@@ -12,6 +12,7 @@ import { Vec, isObj, truthy } from '../lang/values';
 import { contourLines } from '../geom/marching';
 import { injectExplorerCSS } from './explorer.css';
 import type { ExploreTarget } from './chips';
+import { pageBase } from '../pagefile';
 
 const HQ: Record<string, number> = { splot: 110, psurf: 110, isoplot: 48, pplot: 3000, fplot: 2400, cplot: 380, region: 320 };
 const RANGE_CONSTS = /^[XYZTUV][01]$/;
@@ -643,7 +644,7 @@ export class Explorer {
 
   private async export3d(kind: 'glb' | 'stl') {
     const v = this.viewer; if (!v) return;
-    const base = (this.host.title?.() ?? 'figure').replace(/\.bd$/, '') + '-figure-' + (this.fig !== null ? 'drawing' : this.idx + 1);
+    const base = pageBase(this.host.title?.() ?? 'figure') + '-figure-' + (this.fig !== null ? 'drawing' : this.idx + 1);
     const save = (name: string, data: Uint8Array, mime: string) => {
       if (this.host.save) this.host.save(name, data, mime);
       else { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([data as BlobPart], { type: mime })); a.download = name; a.click(); }

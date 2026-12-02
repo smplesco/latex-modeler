@@ -5,10 +5,12 @@ fn launch_arg(ext: &str) -> Option<String> {
         .find(|a| !a.starts_with('-') && a.to_lowercase().ends_with(ext))
 }
 
-/// The file the app was launched with: a .bd page, or a .screenboard file (which opens in board mode).
+/// The file the app was launched with: a .lmdl page (or a .bd page from older versions), or a .screenboard file (which opens in board mode).
 #[tauri::command]
 fn opened_file() -> Option<String> {
-    launch_arg(".bd").or_else(|| launch_arg(".screenboard"))
+    launch_arg(".lmdl")
+        .or_else(|| launch_arg(".bd"))
+        .or_else(|| launch_arg(".screenboard"))
 }
 
 /// Board mode asks for the .screenboard file the app was launched with: its name and contents.

@@ -10,8 +10,8 @@ sell, or create derivative works of this software or any part of it.
 Viewing this repository on GitHub, and forking it within GitHub as GitHub's
 Terms of Service allow, does not grant any further rights.
 
-Pages that you create with LaTeX Modeler (your own .bd files and the images,
-SVG and HTML files you export from them) belong to you.
+Pages that you create with LaTeX Modeler (your own .lmdl files, older .bd files,
+and the images, SVG and HTML files you export from them) belong to you.
 
 Third-party components included with this software are licensed under their
 own terms; see THIRD_PARTY_NOTICES.md and the public/licenses folder.

@@ -2,7 +2,7 @@
 
 **3D LaTeX pages, plus an automatic equation modeller.**
 
-You write pages in a small scripting language (`.bd`). Text and math are typeset with LaTeX and turned into real 3D geometry. Figures look like flat textbook drawings when viewed straight on, and you can orbit around them in 3D. You can also type any equation into the **Auto-model** box, and LaTeX Modeler works out what kind of object it is, frames and analyses it, and writes a complete annotated page for it. The page is ordinary code, so you can edit every line.
+You write pages in a small scripting language, saved as `.lmdl` files (pages from before the rename, saved as `.bd`, still open). Text and math are typeset with LaTeX and turned into real 3D geometry. Figures look like flat textbook drawings when viewed straight on, and you can orbit around them in 3D. You can also type any equation into the **Auto-model** box, and LaTeX Modeler works out what kind of object it is, frames and analyses it, and writes a complete annotated page for it. The page is ordinary code, so you can edit every line.
 
 Runs in the browser, or as a Windows / macOS / Linux desktop app (Tauri).
 
@@ -35,7 +35,7 @@ To change the format of any page, use **Page ▾** in the viewer. It rewrites th
 **Ink and live recording.** Press **✎ Ink** (or I) in the viewer to draw on a page:
 - **Pen** in red, blue, green or black/white, and a **highlighter**. Strokes stick to what you draw on: the paper, or a 3D surface, and they turn with it as you orbit (right-drag still turns the page).
 - **Laser pointer**: a red trail that fades after a second, for pointing while you explain.
-- **Undo** (Ctrl+Z) and **Clear**. Ink is saved with the page: in the `.bd` file (as one last `//@ink` comment line, which the editor hides and older versions simply skip), in share links, in the interactive HTML export (with an **Ink** button to hide it) and on top of the SVG export.
+- **Undo** (Ctrl+Z) and **Clear**. Ink is saved with the page: in the `.lmdl` file (as one last `//@ink` comment line, which the editor hides and older versions simply skip), in share links, in the interactive HTML export (with an **Ink** button to hide it) and on top of the SVG export.
 - **● Record** films the viewer live, with your microphone if you tick *mic*: draw, orbit, play the timeline and talk, then press Stop to get an MP4 (or WebM).
 
 ---
@@ -85,7 +85,7 @@ Other commands:
 3. On GitHub, open **Actions → Desktop release → Run workflow**. It builds Windows, macOS and Linux installers in about 10–15 minutes.
 4. Open **Releases**. There's a draft named *LaTeX Modeler v0.1.0*. Download `LaTeX Modeler_0.1.0_x64_en-US.msi` (or `LaTeX Modeler_0.1.0_x64-setup.exe`) and run it.
 5. The app isn't code-signed yet, so Windows will show **"Windows protected your PC"**. Click **More info → Run anyway**.
-6. LaTeX Modeler appears in the Start menu, and double-clicking any `.bd` file opens it in LaTeX Modeler.
+6. LaTeX Modeler appears in the Start menu, and double-clicking any `.lmdl` file (or an older `.bd` file) opens it in LaTeX Modeler.
 
 Click **Publish release** on the draft when you want others to download it. To make a new version, bump `version` in `package.json` and `src-tauri/tauri.conf.json`, then run the workflow again (or push a tag like `v0.2.0`).
 
@@ -189,7 +189,7 @@ Every plot frame on the page, and every hand-drawn 3D figure made with `onpage(.
 
 ### Files and export
 
-* **New, Open…, Save** (Shift-click Save for *Save As*). On the desktop these are real files with native dialogs. In the browser, Save downloads the `.bd` file, and open tabs are kept between visits.
+* **New, Open…, Save** (Shift-click Save for *Save As*). On the desktop these are real files with native dialogs. In the browser, Save downloads the `.lmdl` file, and open tabs are kept between visits.
 * **Export ▾:**
   * **Page as SVG:** vector output for print or Inkscape.
   * **Page as PNG:** 200 dpi.
@@ -222,7 +222,7 @@ Every plot frame on the page, and every hand-drawn 3D figure made with `onpage(.
 | PgUp / PgDn · F5 | previous / next slide · present |
 | ← → Space (presenting) | move between slides; Esc ends |
 
-### The `.bd` language in one minute
+### The `.lmdl` language in one minute
 
 ```bd
 page("A4", "paper")                         // sizes: A3 A4 A5 letter … · styles: paper grid dots dark blueprint
@@ -248,7 +248,7 @@ The **Reference** tab at the bottom of the app lists every function.
 
 ```
 src/
-  lang/       the .bd language: parser, interpreter, built-ins, plotting library (plots.ts)
+  lang/       the .lmdl language: parser, interpreter, built-ins, plotting library (plots.ts)
   model/      auto-modeller: LaTeX parser (latex.ts), algebra engine (sym.ts),
               numerical analysis (numeric.ts), classification + page writer (generate.ts)
   geom/       ticks, colormaps, marching squares / tetrahedra
@@ -266,9 +266,10 @@ public/board/ board mode (Screenboard): one self-contained page, its service wor
               and its libraries in lib/ (MathJax, jsPDF, JSZip, PDF.js, PeerJS), served at /board/
 figure.html + src/figure.ts  the figure host boards embed: auto-model, draw a page or one figure, orbit, picture
 src/render/ink.ts  pen, highlighter and laser on pages
-src-tauri/    desktop wrapper (Rust): dialogs, file access, .bd and .screenboard file associations
+src-tauri/    desktop wrapper (Rust): dialogs, file access, .lmdl (and older .bd) and .screenboard file associations
 src/sw-template.js + src/offline.ts  the web app's service worker (vite.config.ts fills in the file list at build time)
-src/inkfile.ts  how ink is written into and read back out of a .bd file
+src/inkfile.ts  how ink is written into and read back out of a .lmdl file
+src/pagefile.ts  page file names: .lmdl, and older .bd files that still open
 src/lang/extras.ts  slider, toggle, slide, notes, ode, odeat, spring, rand
 src/ui/controls.ts, src/ui/present.ts  the slider panel; presenting and the presenter window
 src/live.ts   presenting live (PeerJS / WebRTC)
