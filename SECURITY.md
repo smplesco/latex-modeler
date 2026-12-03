@@ -81,6 +81,11 @@ Things I especially want to hear about:
   which browsers never send to a server). Anyone with the link can read the page.
 - **Exports** (HTML, video, images, 3D models) are made on your device and
   downloaded. Nothing is uploaded.
+- **LaTeX can't reach outside the page.** MathJax lets TeX carry links (`\href`),
+  styles, classes, ids, colours like `\color{url(...)}` and pictures
+  (`\mmlToken{mglyph}`). LaTeX Modeler removes all of these before a formula is
+  drawn, and again from the drawn SVG, so showing a page never contacts another
+  site and SVG and PDF exports carry no links. `tests/tex-safety.mjs` checks this.
 - **Ink** (pen, highlighter) you draw on a page is kept with that page in this
   browser's storage, and goes wherever the page goes: its `.lmdl` file, share link,
   interactive HTML export and SVG export. In a file it is one last comment line

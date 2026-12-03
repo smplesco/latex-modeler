@@ -41,9 +41,66 @@ const SENTINEL = '#010203';
 
 export async function texReady() { if (window.MathJax?.startup?.promise) await window.MathJax.startup.promise; }
 
+// ---- LaTeX from a page never reaches outside it
+// MathJax lets TeX carry web addresses and markup: \href links, \style / \class / \cssId, colours like
+// \color{url(...)}, and pictures via \mmlToken{mglyph}[src=...]. LaTeX Modeler only needs glyph outlines,
+// and those would otherwise load things from other sites while a page is shown, or become clickable links
+// in exported SVG and PDF files. So each formula is cleaned twice: its math before MathJax draws it, and the
+// SVG it draws (which also covers pre-typeset labels in compact HTML exports).
+const SAFE_COLOR = /^(#[0-9a-f]{3,8}|[a-z]+|(?:rgb|rgba|hsl|hsla)\(\s*[-\d.%\s,/]+\))$/i;
+const COLOR_ATTRS = new Set(['mathcolor', 'mathbackground', 'color', 'background']);
+const DROP_ATTRS = new Set(['href', 'src', 'altimg', 'class', 'id']);
+/** a style keeps only plain borders and padding (\fcolorbox and \bbox draw their frames from these) */
+function cleanStyle(s: string) {
+  return s.split(';').map(d => d.trim()).filter(d => {
+    const i = d.indexOf(':'); if (i < 0) return false;
+    const prop = d.slice(0, i).trim().toLowerCase(), val = d.slice(i + 1).trim();
+    return /^(border(-(top|right|bottom|left))?(-(width|style|color))?|padding(-(top|right|bottom|left))?)$/.test(prop)
+      && /^[\w\s.#%,()-]*$/.test(val) && !/url|image|expression|var\(|attr\(/i.test(val);
+  }).join('; ');
+}
+function safeMath({ data }: any) {
+  data.root?.walkTree((n: any) => {
+    const a = n.attributes?.getAllAttributes?.(); if (!a) return;
+    for (const k of Object.keys(a)) {
+      const v = String(a[k]);
+      if (DROP_ATTRS.has(k)) delete a[k];
+      else if (k === 'style') { const c = cleanStyle(v); if (c) a[k] = c; else delete a[k]; }
+      else if (COLOR_ATTRS.has(k) && !SAFE_COLOR.test(v.trim())) delete a[k];
+    }
+    // a picture glyph keeps its size but shows nothing (MathJax fails on an mglyph with no picture at all)
+    if (n.kind === 'mglyph') a.src = 'data:,';
+  });
+}
+let guarded = false;
+/** adds the math cleaning to MathJax's TeX input, once, before anything is typeset */
+function guardMathJax() {
+  if (guarded) return;
+  const jax = window.MathJax?.startup?.input?.[0];
+  if (!jax?.postFilters) throw new Error('MathJax is not ready');
+  jax.postFilters.add(safeMath, -100);   // before MathJax's own filters pass colours on to inner nodes
+  guarded = true;
+}
+const SVG_NS = 'http://www.w3.org/2000/svg';
+const SVG_TAGS = new Set(['svg', 'g', 'path', 'rect', 'polygon', 'polyline', 'line', 'ellipse', 'circle', 'text', 'tspan', 'title']);
+/** the SVG side: links become plain groups; only drawing elements and attributes without addresses are kept */
+export function cleanSVG(svg: Element) {
+  for (const el of Array.from(svg.querySelectorAll('*'))) {
+    if (el.localName === 'a') { const g = el.ownerDocument.createElementNS(SVG_NS, 'g'); while (el.firstChild) g.appendChild(el.firstChild); el.replaceWith(g); continue; }
+    if (!SVG_TAGS.has(el.localName)) { el.remove(); continue; }
+    for (const at of Array.from(el.attributes)) {
+      const n = at.name.toLowerCase();
+      if (n.startsWith('on') || n === 'href' || n.endsWith(':href') || n === 'src' || n === 'class' || n === 'id' || n === 'style' || /url\s*\(|javascript:|expression/i.test(at.value)) el.removeAttribute(at.name);
+    }
+  }
+  for (const at of Array.from(svg.attributes)) if (at.name.toLowerCase().startsWith('on') || /href$/i.test(at.name) || /url\s*\(/i.test(at.value)) svg.removeAttribute(at.name);
+  return svg;
+}
+
 function convert(src: string, display: boolean) {
+  guardMathJax();
   const node = window.MathJax.tex2svg(src, { display });
-  return node.querySelector('svg') as SVGSVGElement;
+  return cleanSVG(node.querySelector('svg') as SVGSVGElement) as SVGSVGElement;
 }
 const parser = typeof DOMParser !== 'undefined' ? new DOMParser() : null;
 
@@ -59,7 +116,7 @@ export function getTex(src: string, display = false): TexEntry {
       const w = Math.max(0.5, src.length * 0.45), ph: TexEntry = { groups: [], x0: 0, x1: w, yTop: 0.7, yBot: -0.2, err: null, svgInner: '', missing: true };
       cache.set(key, ph); return ph;
     }
-    svg = parser!.parseFromString(pre, 'image/svg+xml').documentElement as unknown as SVGSVGElement;
+    svg = cleanSVG(parser!.parseFromString(pre, 'image/svg+xml').documentElement) as unknown as SVGSVGElement;
   }
   const errNode = svg.querySelector('[data-mjx-error]');
   const err = errNode ? errNode.getAttribute('data-mjx-error') : null;
@@ -100,8 +157,9 @@ export function measureTex(src: string): number | null {
 /** a small inline SVG preview element for the auto-model bar */
 export function previewSVG(src: string): { el: Element | null; err: string | null } {
   try {
+    guardMathJax();
     const node = window.MathJax.tex2svg(src, { display: false });
-    const svg = node.querySelector('svg');
+    const svg = node.querySelector('svg'); if (svg) cleanSVG(svg);
     const errNode = svg?.querySelector('[data-mjx-error]');
     return { el: node, err: errNode ? errNode.getAttribute('data-mjx-error') : null };
   } catch (e: any) { return { el: null, err: String(e.message || e) }; }
