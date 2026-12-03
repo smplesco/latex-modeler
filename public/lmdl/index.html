@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<title>The LMDL file format (.lmdl) — LaTeX Modeler</title>
+<meta name="description" content="Specification of LMDL, the plain-text page format of LaTeX Modeler: file structure, encoding, language syntax, values, evaluation, built-in functions, the ink line, the media type and security considerations.">
+<link rel="canonical" href="https://latexmodeler.app/lmdl/">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Cpath d=%22M2 3.5 8 1l6 2.5v9L8 15l-6-2.5zM2 3.5 8 6l6-2.5M8 6v9%22 fill=%22none%22 stroke=%22%2336b4ff%22 stroke-width=%221.4%22/%3E%3C/svg%3E">
+<style>
+  :root { --bg: #ffffff; --fg: #1c1f24; --dim: #5d6570; --line: #e3e6ea; --soft: #f5f7f9; --code: #f3f5f7; --accent: #1a8ad4; --kw: #8a3ab9; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #1b1d21; --fg: #e6e8eb; --dim: #a0a7b0; --line: #33373e; --soft: #23262b; --code: #25282e; --accent: #5cc0ff; --kw: #d19af0; } }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.6 system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 32px 22px 80px; }
+  header { display: flex; align-items: center; gap: 12px; padding-bottom: 18px; border-bottom: 1px solid var(--line); }
+  header svg { width: 34px; height: 34px; flex: none; }
+  header .app { font-weight: 600; }
+  header .app a { color: inherit; text-decoration: none; }
+  header .sub { color: var(--dim); font-size: 14px; }
+  h1 { font-size: 32px; line-height: 1.2; margin: 34px 0 6px; letter-spacing: -0.01em; }
+  .lede { color: var(--dim); margin: 0 0 22px; font-size: 17px; }
+  h2 { font-size: 22px; margin: 46px 0 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+  h3 { font-size: 17px; margin: 26px 0 6px; }
+  p, ul, ol { margin: 10px 0; }
+  li { margin: 4px 0; }
+  a { color: var(--accent); }
+  code, pre, kbd { font-family: ui-monospace, "SFMono-Regular", "JetBrains Mono", Menlo, Consolas, monospace; font-size: 0.9em; }
+  code { background: var(--code); padding: 1px 5px; border-radius: 4px; }
+  pre { background: var(--code); padding: 14px 16px; border-radius: 8px; overflow-x: auto; line-height: 1.5; margin: 12px 0; }
+  pre code { background: none; padding: 0; font-size: 14px; }
+  .c { color: var(--dim); }
+  table { border-collapse: collapse; width: 100%; margin: 12px 0; font-size: 15px; }
+  th, td { text-align: left; vertical-align: top; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  th { font-weight: 600; background: var(--soft); }
+  td code { white-space: nowrap; }
+  td.sig code { white-space: normal; }
+  .facts { display: grid; grid-template-columns: max-content 1fr; gap: 6px 18px; background: var(--soft); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 18px 0 8px; }
+  .facts dt { font-weight: 600; }
+  .facts dd { margin: 0; }
+  nav.toc { columns: 2; column-gap: 28px; font-size: 15px; margin: 20px 0 0; }
+  nav.toc ol { margin: 0; padding-left: 22px; }
+  .note { border-left: 3px solid var(--accent); background: var(--soft); padding: 10px 14px; border-radius: 0 8px 8px 0; margin: 14px 0; }
+  footer { margin-top: 60px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--dim); font-size: 14px; }
+  @media (max-width: 640px) { nav.toc { columns: 1; } .facts { grid-template-columns: 1fr; } .facts dd { margin-bottom: 8px; } h1 { font-size: 27px; } td code { white-space: normal; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 3.5 8 1l6 2.5v9L8 15l-6-2.5zM2 3.5 8 6l6-2.5M8 6v9" fill="none" stroke="#36b4ff" stroke-width="1.4"/></svg>
+  <div><div class="app"><a href="../">LaTeX Modeler</a></div><div class="sub">File format specification</div></div>
+</header>
+
+<h1>The LMDL file format</h1>
+<p class="lede">LMDL files (<code>.lmdl</code>) are the pages of LaTeX Modeler: plain-text programs that draw a page of LaTeX, plots and 3D figures. This document describes what a file contains and what it means.</p>
+
+<dl class="facts">
+  <dt>Name</dt><dd>LMDL (LaTeX Modeler page)</dd>
+  <dt>File extension</dt><dd><code>.lmdl</code> (files from before December 2026 use <code>.bd</code> and have the same contents)</dd>
+  <dt>Media type</dt><dd><code>text/vnd.latexmodeler.lmdl</code> (proposed; not yet registered with IANA)</dd>
+  <dt>Encoding</dt><dd>UTF-8 text</dd>
+  <dt>Contents</dt><dd>A program in LaTeX Modeler's page language, optionally followed by one line of pen drawings</dd>
+  <dt>Application</dt><dd><a href="../">LaTeX Modeler</a> (web and desktop)</dd>
+  <dt>Developer</dt><dd>smplesco</dd>
+  <dt>This version</dt><dd>1, December 2026</dd>
+</dl>
+
+<nav class="toc" aria-label="Contents">
+<ol>
+  <li><a href="#example">An example</a></li>
+  <li><a href="#file">File structure</a></li>
+  <li><a href="#lexical">Lexical rules</a></li>
+  <li><a href="#grammar">Grammar</a></li>
+  <li><a href="#values">Values</a></li>
+  <li><a href="#evaluation">Evaluation</a></li>
+  <li><a href="#page">The page</a></li>
+  <li><a href="#builtins">Built-in names</a></li>
+  <li><a href="#ink">The ink line</a></li>
+  <li><a href="#limits">Limits</a></li>
+  <li><a href="#versions">Versions and compatibility</a></li>
+  <li><a href="#security">Security considerations</a></li>
+  <li><a href="#mediatype">Media type</a></li>
+</ol>
+</nav>
+
+<h2 id="example">1. An example</h2>
+<p>This complete file draws a sine wave on graph paper. The reader can drag a slider to change its frequency, and the wave moves while the page plays.</p>
+<pre><code><span class="c">// A sine wave you can tune</span>
+page("A5 landscape", "graph")
+duration(4)
+
+k = slider("k", 2, 1, 6, {step: 1, label: "frequency k"})
+F = frame2d((20, 20), (170, 100), (0, tau), (-1.2, 1.2), {piX: true})
+fplot(F, x =&gt; sin(k * x + t * tau / 4), {color: "#1f77b4"})
+tex("y = \sin(" + k + "x)", (105, 134), {size: 14})</code></pre>
+<p>And a 3D one, a surface in a textbook-style box:</p>
+<pre><code>page("A4")
+B = frame3d((105, 170), 120, (-3, 3), (-3, 3), (-1, 1))
+splot(B, (x, y) =&gt; sin(x) * cos(y), {wire: 8})
+tex("z = \sin x \cos y", (105, 255), {size: 16})</code></pre>
+
+<h2 id="file">2. File structure</h2>
+<ul>
+  <li>A file is UTF-8 text. A byte order mark is allowed and ignored. Lines end in LF or CRLF.</li>
+  <li>The whole file is one program in the page language (sections 3 to 6).</li>
+  <li>The file may end with one <a href="#ink">ink line</a> that holds pen and highlighter drawings. It starts with <code>//</code>, so it is also a comment and a program reader can ignore it.</li>
+  <li>There is no header, magic number or version marker. A file with only <code>page("A4")</code> in it is a complete, valid page, and so is an empty file (a blank A4 page).</li>
+</ul>
+
+<h2 id="lexical">3. Lexical rules</h2>
+<h3>Comments and spaces</h3>
+<p><code>//</code> starts a comment that runs to the end of the line. <code>/* … */</code> is a comment that can span lines (it does not nest). Spaces, tabs and carriage returns separate tokens and are otherwise ignored.</p>
+<h3>Line breaks</h3>
+<p>A line break ends a statement, like <code>;</code> does, with these exceptions:</p>
+<ul>
+  <li>Inside <code>( )</code> and <code>[ ]</code>, line breaks are ignored, so argument lists, vectors and lists can span lines.</li>
+  <li>A line break may follow a binary operator, <code>=</code>, <code>=&gt;</code>, <code>?</code> or <code>:</code>, and may come before <code>else</code>, <code>:</code> and between the entries of an options object.</li>
+</ul>
+<p>So a long expression should be broken after an operator, not before it. A line that starts with <code>+</code> is an error, and one that starts with <code>-</code> starts a new statement.</p>
+<h3>Numbers</h3>
+<p>Decimal numbers with an optional fraction and exponent: <code>12</code>, <code>3.5</code>, <code>.5</code>, <code>1e-3</code>, <code>2.5E+4</code>. A number can't end in a dot, and <code>0..5</code> reads as <code>0</code>, <code>..</code>, <code>5</code>.</p>
+<h3>Strings</h3>
+<p>Strings are written in double quotes and may span lines. They are <strong>raw</strong>: a backslash is kept as it is, so LaTeX needs no escaping (<code>"\frac{a}{b}"</code>). The only escape is <code>\"</code>, which puts a double quote in the string. A consequence is that a string can't end in a backslash.</p>
+<h3>Names and keywords</h3>
+<p>Names are a letter or <code>_</code> followed by letters, digits and <code>_</code>, and are case-sensitive. These are keywords and can't be names: <code>for in if else true false</code>.</p>
+<h3>Operators and punctuation</h3>
+<p><code>+ - * / % ^ == != &lt; &gt; &lt;= &gt;= &amp;&amp; || ! .. =&gt; = ? : , ; . ( ) [ ] { }</code></p>
+
+<h2 id="grammar">4. Grammar</h2>
+<p>In this grammar, <code>{ x }</code> means zero or more of <code>x</code> and <code>[ x ]</code> means optional. <code>SEP</code> is a line break or <code>;</code>.</p>
+<pre><code>program    = { SEP } [ statement { SEP { SEP } statement } { SEP } ]
+statement  = "for" NAME "in" expr block
+           | NAME "=" expr                                    <span class="c">assignment</span>
+           | NAME "(" [ NAME { "," NAME } ] ")" "=" expr      <span class="c">function definition</span>
+           | expr
+block      = "{" { SEP } [ statement { SEP { SEP } statement } { SEP } ] "}"
+expr       = binary [ "?" expr ":" expr ]
+binary     = unary { BINOP unary }                            <span class="c">by the precedence table below</span>
+unary      = ( "-" | "!" ) unary | power
+power      = postfix [ "^" unary ]                            <span class="c">right-associative</span>
+postfix    = primary { "(" [ args ] ")" | "[" expr "]" | "." NAME }
+args       = expr { "," expr } [ "," ]
+primary    = NUMBER | STRING | "true" | "false" | NAME
+           | NAME "=&gt;" expr                                   <span class="c">lambda with one parameter</span>
+           | "(" [ NAME { "," NAME } ] ")" "=&gt;" expr           <span class="c">lambda</span>
+           | "(" expr ")"                                     <span class="c">grouping</span>
+           | "(" expr "," [ args ] ")"                        <span class="c">vector</span>
+           | "[" [ args ] "]"                                 <span class="c">list</span>
+           | "{" [ KEY ":" expr { "," KEY ":" expr } [ "," ] ] "}"   <span class="c">options; KEY is a NAME or STRING</span>
+           | block
+           | "if" expr block [ "else" ( block | if-expression ) ]</code></pre>
+<p>A <code>{</code> starts an options object when it is followed by <code>}</code> or by a name or string and then <code>:</code>. Otherwise it starts a block.</p>
+<table>
+  <thead><tr><th>Precedence (low to high)</th><th>Operators</th><th>Grouping</th></tr></thead>
+  <tbody>
+    <tr><td>1</td><td><code>c ? a : b</code></td><td>right</td></tr>
+    <tr><td>2</td><td><code>||</code></td><td>left</td></tr>
+    <tr><td>3</td><td><code>&amp;&amp;</code></td><td>left</td></tr>
+    <tr><td>4</td><td><code>==</code> <code>!=</code></td><td>left</td></tr>
+    <tr><td>5</td><td><code>&lt;</code> <code>&gt;</code> <code>&lt;=</code> <code>&gt;=</code></td><td>left</td></tr>
+    <tr><td>6</td><td><code>..</code></td><td>left</td></tr>
+    <tr><td>7</td><td><code>+</code> <code>-</code></td><td>left</td></tr>
+    <tr><td>8</td><td><code>*</code> <code>/</code> <code>%</code></td><td>left</td></tr>
+    <tr><td>9</td><td>prefix <code>-</code> and <code>!</code></td><td></td></tr>
+    <tr><td>10</td><td><code>^</code></td><td>right</td></tr>
+    <tr><td>11</td><td>calls <code>f(x)</code>, indexing <code>a[i]</code>, members <code>v.x</code></td><td>left</td></tr>
+  </tbody>
+</table>
+<p>Because <code>^</code> binds more tightly than prefix minus, <code>-2^2</code> is <code>-4</code>, and <code>2^3^2</code> is <code>2^9</code>. There is no prefix <code>+</code>.</p>
+
+<h2 id="values">5. Values</h2>
+<table>
+  <thead><tr><th>Type</th><th>Written</th><th>Notes</th></tr></thead>
+  <tbody>
+    <tr><td>number</td><td><code>3</code>, <code>-0.5</code>, <code>true</code>, <code>false</code></td><td>64-bit floating point. <code>true</code> is <code>1</code> and <code>false</code> is <code>0</code>; there is no separate boolean type.</td></tr>
+    <tr><td>string</td><td><code>"x^2"</code></td><td>Text, usually LaTeX.</td></tr>
+    <tr><td>vector</td><td><code>(x, y)</code>, <code>(x, y, z)</code>, <code>(x,)</code></td><td>One or more numbers. Points on the page and in 3D are vectors. <code>.x</code>, <code>.y</code> and <code>.z</code> read components (a missing one reads as 0).</td></tr>
+    <tr><td>matrix</td><td><code>mat((1, 2), (3, 4))</code></td><td>Always 3×3. A matrix made from two rows is padded with the identity.</td></tr>
+    <tr><td>list</td><td><code>[1, "a", (0, 0)]</code></td><td>Any values. Ranges like <code>0..5</code> are lists.</td></tr>
+    <tr><td>options</td><td><code>{color: "red", width: 0.3}</code></td><td>Named values, read with <code>.name</code>. Mostly passed as the last argument of a built-in function.</td></tr>
+    <tr><td>function</td><td><code>x =&gt; x^2</code>, <code>f(x) = …</code></td><td>Built-in functions and user functions. User functions are closures.</td></tr>
+    <tr><td>nothing</td><td></td><td>What drawing functions, a missing argument, and an <code>if</code> without <code>else</code> whose condition is false give.</td></tr>
+  </tbody>
+</table>
+<h3>Truth</h3>
+<p><code>0</code>, <code>nan</code>, nothing, <code>""</code> and <code>[]</code> are false. Every other value is true.</p>
+<h3>Operators</h3>
+<table>
+  <thead><tr><th>Operator</th><th>Works on</th><th>Result</th></tr></thead>
+  <tbody>
+    <tr><td><code>+</code></td><td>numbers; vectors; matrices; lists; a string with anything</td><td>Sum; component-wise sum (the shorter vector is padded with 0); concatenated lists; text joined to the other value written out (<code>"k = " + 2</code> is <code>"k = 2"</code>)</td></tr>
+    <tr><td><code>-</code></td><td>numbers; vectors; matrices</td><td>Difference, component-wise for vectors and matrices</td></tr>
+    <tr><td><code>*</code></td><td>numbers; vector and number; two vectors; matrix and vector; two matrices; matrix and number</td><td>Product; scaled vector; component-wise product; matrix applied to the vector; matrix product; scaled matrix</td></tr>
+    <tr><td><code>/</code></td><td>numbers; vector or matrix by a number</td><td>Quotient</td></tr>
+    <tr><td><code>%</code></td><td>numbers</td><td>Remainder with the sign of the divisor (<code>-7 % 3</code> is <code>2</code>)</td></tr>
+    <tr><td><code>^</code></td><td>numbers</td><td>Power</td></tr>
+    <tr><td><code>&lt; &gt; &lt;= &gt;=</code></td><td>numbers</td><td><code>1</code> or <code>0</code></td></tr>
+    <tr><td><code>== !=</code></td><td>anything</td><td>Numbers and strings compare by value, vectors component by component (to within 10<sup>−12</sup>), everything else by identity, so two separate lists with the same items are not equal</td></tr>
+    <tr><td><code>&amp;&amp; ||</code></td><td>anything</td><td>Short-circuit: <code>a &amp;&amp; b</code> gives <code>a</code> if it is false and otherwise <code>b</code>; <code>a || b</code> gives <code>a</code> if it is true and otherwise <code>b</code></td></tr>
+    <tr><td><code>!</code></td><td>anything</td><td><code>1</code> if the value is false, otherwise <code>0</code></td></tr>
+    <tr><td><code>a..b</code></td><td>numbers</td><td>The list <code>a, a+1, …</code> of values below <code>b</code> (the end is excluded)</td></tr>
+  </tbody>
+</table>
+<p>Any other combination is an error.</p>
+<h3>Indexing and members</h3>
+<ul>
+  <li><code>a[i]</code> reads an item of a list, a component of a vector, a row of a matrix (as a vector) or a character of a string. Negative indices count from the end, and a fractional index is rounded down. An index out of range is an error.</li>
+  <li><code>.len</code> (or <code>.length</code>) is the length of a list, vector or string. <code>.x</code>, <code>.y</code> and <code>.z</code> read vector components. Other members are read from options objects and from the frames that <code>frame2d</code> and <code>frame3d</code> return.</li>
+</ul>
+
+<h2 id="evaluation">6. Evaluation</h2>
+<h3>Runs</h3>
+<p>A page is drawn by running its program from top to bottom. Each run starts fresh: nothing carries over from one run to the next. LaTeX Modeler runs a page when it opens, again for every frame while the timeline plays (if the program reads <code>t</code>), and again when the reader moves a slider or changes slide. The language has no clock, no network and no random state (<code>rand</code> is repeatable), so a file draws the same page for the same time <code>t</code>, slider values and slide.</p>
+<h3>Statements</h3>
+<ul>
+  <li><code>name = expr</code> assigns. If <code>name</code> already exists in an enclosing scope, that variable is changed; otherwise a new variable is made in the current scope.</li>
+  <li><code>f(a, b) = expr</code> defines a function. The body can be a block <code>{ … }</code>; its value is the value of its last statement. A missing argument is nothing.</li>
+  <li><code>for name in expr { … }</code> runs the block once per item of a list, per component of a vector, or, for a number <code>n</code>, for <code>0, 1, …, n−1</code>. Each pass has its own scope holding the loop variable.</li>
+  <li>Any other expression on its own is evaluated for its effect, usually to draw something.</li>
+</ul>
+<h3>Scopes</h3>
+<p>The built-in names live in an outermost scope that can't be changed. Assigning to a built-in name (for example <code>t = 2</code>) makes a new variable that hides it. The file's own variables live in the global scope. A block <code>{ … }</code>, each call of a user function, and each pass of a <code>for</code> loop make a new scope inside the one they are written in. A function sees the variables of the scope where it was defined, as they are when it is called.</p>
+<h3>Expressions</h3>
+<p><code>if</code> is an expression: <code>x = if c { 1 } else { 2 }</code>. So is <code>c ? a : b</code>. Lambdas are written <code>x =&gt; …</code>, <code>(u, v) =&gt; …</code> or <code>() =&gt; …</code>.</p>
+<h3>Errors</h3>
+<p>A run stops at the first error, such as an unknown name, a wrong type for an operator or a bad argument to a built-in function. LaTeX Modeler reports the error with its line number. LaTeX that MathJax can't typeset is not a run error: the label shows MathJax's error message, and LaTeX Modeler lists it as a warning.</p>
+
+<h2 id="page">7. The page</h2>
+<ul>
+  <li><strong>Units and axes.</strong> Page coordinates are in millimetres, with the origin at the bottom-left corner of the page, <code>x</code> to the right, <code>y</code> up and <code>z</code> out of the paper toward the reader. Text sizes are in points.</li>
+  <li><strong>Size, paper and stage.</strong> <code>page(size, style, {stage})</code> sets them. A file that never calls <code>page</code> is an A4 page of plain paper on the studio stage.</li>
+  <li><strong>Marks.</strong> Drawing functions add marks to the page in the order they are called. The page is the set of marks a run made.</li>
+  <li><strong>Colours</strong> are CSS colour strings: <code>"#1f77b4"</code>, <code>"#abc"</code>, <code>"rgb(10, 20, 30)"</code>, <code>"rgba(0, 0, 0, 0.5)"</code>, <code>"hsl(200, 60%, 40%)"</code> or names like <code>"red"</code>. Without a colour, marks use the paper style's ink colour (dark on light papers, light on dark ones).</li>
+  <li><strong>Time.</strong> <code>t</code> is the time in seconds on the page's timeline, from 0 to the length set with <code>duration</code> (6 seconds by default).</li>
+  <li><strong>Slides.</strong> <code>slide(title)</code> starts a slide. Marks made before the first <code>slide</code> call are on every slide; marks made after a <code>slide</code> call are only on that slide.</li>
+  <li><strong>Options.</strong> Options a function doesn't use are ignored.</li>
+</ul>
+<table>
+  <thead><tr><th>Sizes (portrait, mm)</th><th>Paper styles</th><th>Stages</th></tr></thead>
+  <tbody><tr>
+    <td><code>A3</code> 297×420, <code>A4</code> 210×297, <code>A5</code> 148×210, <code>A6</code> 105×148, <code>letter</code> 215.9×279.4, <code>legal</code> 215.9×355.6, <code>square</code> 200×200, <code>slide</code> 254×142.9. Add <code>landscape</code> to a size name to turn it (<code>"A4 landscape"</code>), or give <code>(w, h)</code> in mm, up to 5000.</td>
+    <td><code>paper</code>, <code>grid</code>, <code>dots</code>, <code>lined</code>, <code>graph</code>, <code>cream</code>, <code>dark</code>, <code>blueprint</code>, <code>chalk</code></td>
+    <td><code>studio</code>, <code>desk</code>, <code>gallery</code>, <code>board</code>, <code>present</code>, <code>float</code> (the room around the page in the 3D view)</td>
+  </tr></tbody>
+</table>
+
+<h2 id="builtins">8. Built-in names</h2>
+<p>A trailing <code>opts</code> is an options object. Points are vectors in page millimetres unless a function says otherwise.</p>
+
+<h3>Constants and time</h3>
+<table><tbody>
+  <tr><td><code>pi</code> <code>tau</code> <code>inf</code> <code>nan</code></td><td>π, 2π, infinity, not-a-number</td></tr>
+  <tr><td><code>t</code></td><td>The current time on the timeline, in seconds</td></tr>
+</tbody></table>
+
+<h3>Numbers</h3>
+<table><tbody>
+  <tr><td class="sig"><code>sin cos tan asin acos atan atan2(y, x) sec csc cot asec acsc acot</code></td><td>Trigonometry, in radians</td></tr>
+  <tr><td class="sig"><code>sinh cosh tanh asinh acosh atanh sech csch coth</code></td><td>Hyperbolic functions</td></tr>
+  <tr><td class="sig"><code>sqrt cbrt exp log log10 log2</code></td><td>Roots, exponential, logarithms (<code>log</code> is natural)</td></tr>
+  <tr><td class="sig"><code>floor ceil round sign frac abs</code></td><td>Rounding (<code>round</code> rounds halves up), sign, fractional part <code>x − floor(x)</code>, absolute value (of each component, for a vector)</td></tr>
+  <tr><td class="sig"><code>gamma fact erf sinc</code></td><td>Gamma function, factorial (gamma for non-integers), error function, sin(x)/x</td></tr>
+  <tr><td class="sig"><code>min(…) max(…)</code></td><td>Of the arguments, or of a list</td></tr>
+  <tr><td class="sig"><code>clamp(x, a, b)</code></td><td><code>x</code> limited to <code>[a, b]</code></td></tr>
+  <tr><td class="sig"><code>lerp(a, b, s)</code>, <code>mix(a, b, s)</code></td><td><code>a + (b − a)·s</code>, for numbers, vectors or matrices</td></tr>
+  <tr><td class="sig"><code>smoothstep(a, b, x)</code>, <code>ease(x)</code></td><td>Smooth 0→1 ramps (<code>ease</code> is cubic in and out on <code>[0, 1]</code>)</td></tr>
+  <tr><td class="sig"><code>rad(deg) deg(rad)</code></td><td>Angle conversion</td></tr>
+  <tr><td class="sig"><code>isnan(x)</code></td><td><code>1</code> unless <code>x</code> is a finite number</td></tr>
+  <tr><td class="sig"><code>rand(i, seed)</code></td><td>A repeatable pseudo-random number in <code>[0, 1)</code>: the same <code>i</code> and <code>seed</code> always give the same number</td></tr>
+</tbody></table>
+
+<h3>Vectors, lists and text</h3>
+<table><tbody>
+  <tr><td class="sig"><code>vec(a, b, …)</code></td><td>A vector of the numbers given</td></tr>
+  <tr><td class="sig"><code>dot(a, b)</code>, <code>cross(a, b)</code></td><td>Dot and cross product of two vectors (<code>dot</code> with a point and options draws a dot instead; see Marks)</td></tr>
+  <tr><td class="sig"><code>norm(v)</code>, <code>normalize(v)</code></td><td>Length of a vector, unit vector</td></tr>
+  <tr><td class="sig"><code>len(x)</code></td><td>Length of a vector, or number of items in a list or characters in a string</td></tr>
+  <tr><td class="sig"><code>range(a, b, step)</code></td><td>Numbers from <code>a</code> up to (not including) <code>b</code>; <code>range(n)</code> is <code>0 … n−1</code>; <code>step</code> defaults to 1</td></tr>
+  <tr><td class="sig"><code>linspace(a, b, n)</code></td><td><code>n</code> evenly spaced numbers from <code>a</code> to <code>b</code> inclusive (<code>n</code> defaults to 50)</td></tr>
+  <tr><td class="sig"><code>map(list, f)</code></td><td>A new list of <code>f(item, index)</code></td></tr>
+  <tr><td class="sig"><code>sum(list)</code>, <code>prod(list)</code></td><td>Sum and product of the items (numbers or vectors); 0 and 1 for an empty list</td></tr>
+  <tr><td class="sig"><code>str(x)</code>, <code>fmt(x, d)</code></td><td>A value written out; a number with <code>d</code> decimals (default 2)</td></tr>
+  <tr><td class="sig"><code>rgb(r, g, b)</code>, <code>hsl(h, s, l)</code></td><td>Colour strings (<code>r g b</code> 0–255; <code>h</code> in degrees, <code>s</code> and <code>l</code> in percent)</td></tr>
+  <tr><td class="sig"><code>print(…)</code></td><td>Writes its arguments to the Output panel; draws nothing</td></tr>
+</tbody></table>
+
+<h3>Matrices and 3D placement</h3>
+<table><tbody>
+  <tr><td class="sig"><code>mat(r1, r2[, r3])</code>, <code>ident()</code></td><td>A matrix from row vectors; the identity</td></tr>
+  <tr><td class="sig"><code>det(M) transpose(M) col(M, j) apply(M, v)</code></td><td>Determinant, transpose, column <code>j</code> as a vector, <code>M·v</code></td></tr>
+  <tr><td class="sig"><code>rotx(a) roty(a) rotz(a)</code></td><td>Rotation matrices about the axes</td></tr>
+  <tr><td class="sig"><code>axo(yaw, tilt)</code>, <code>iso()</code></td><td>The rotation that shows a z-up model from the side and above (defaults: the isometric view, which <code>iso()</code> also gives)</td></tr>
+  <tr><td class="sig"><code>onpage(R, origin, scale, lift)</code></td><td>Returns a function that maps a model point to the page: rotated by <code>R</code>, scaled (default 10 mm per unit) and moved to <code>origin</code>, raised by <code>lift</code> mm. Marks drawn through it form one 3D figure that LaTeX Modeler lifts off the paper.</td></tr>
+</tbody></table>
+
+<h3>Document</h3>
+<table><tbody>
+  <tr><td class="sig"><code>page(size, style, {stage})</code></td><td>Page size, paper style and stage (section 7)</td></tr>
+  <tr><td class="sig"><code>set({color, width, size})</code></td><td>Defaults for later marks: ink colour, line width in mm (0.25), text size in points (11)</td></tr>
+  <tr><td class="sig"><code>duration(seconds)</code></td><td>Length of the timeline</td></tr>
+  <tr><td class="sig"><code>view(yaw, pitch, zoom)</code></td><td>The camera used while the viewer's Camera button is on: angles in radians from straight on, zoom 1 to fit the page</td></tr>
+</tbody></table>
+
+<h3>Marks</h3>
+<table><tbody>
+  <tr><td class="sig"><code>tex(s, p, opts)</code></td><td>LaTeX at point <code>p</code>. Options: <code>size</code> (points), <code>color</code>, <code>anchor</code> (<code>c n s e w ne nw se sw base</code>), <code>face</code> (<code>"page"</code> lies on the paper, <code>"viewer"</code> turns to face the reader; by default a label at <code>z</code> = 0 outside a 3D figure lies flat and any other label faces the reader), <code>rot</code> (radians), <code>maxw</code> (shrink to fit this width in mm), <code>opacity</code>, <code>display</code> (display-style math). A non-string is written out first.</td></tr>
+  <tr><td class="sig"><code>text(s, p, opts)</code></td><td>Plain text, with the same options</td></tr>
+  <tr><td class="sig"><code>line(p1, p2, …, opts)</code></td><td>A polyline through points or lists of points. <code>color</code>, <code>width</code>, <code>dash</code>, <code>closed</code>, <code>opacity</code>. Also <code>polyline</code> and <code>path</code>.</td></tr>
+  <tr><td class="sig"><code>arrow(a, b, opts)</code></td><td>An arrow from <code>a</code> to <code>b</code>. <code>color</code>, <code>width</code>, <code>head</code> (length in mm), <code>both</code>, <code>dash</code>. Also <code>arrowh</code>.</td></tr>
+  <tr><td class="sig"><code>poly(points, opts)</code></td><td>A filled polygon in any plane. <code>fill</code>, <code>opacity</code>, <code>stroke</code> (outline colour; with only <code>stroke</code>, no fill)</td></tr>
+  <tr><td class="sig"><code>rect(corner, (w, h), opts)</code></td><td>A rectangle from its bottom-left corner. <code>fill</code>, <code>stroke</code>, <code>width</code>, <code>dash</code>, <code>opacity</code></td></tr>
+  <tr><td class="sig"><code>circle(c, r, opts)</code>, <code>arc(c, r, a0, a1, opts)</code></td><td>A circle, or an arc between two angles (radians). Same options as <code>rect</code></td></tr>
+  <tr><td class="sig"><code>dot(p, {r, color})</code></td><td>A filled dot of radius <code>r</code> mm (0.6)</td></tr>
+  <tr><td class="sig"><code>curve(f, a, b, opts)</code></td><td>The curve through <code>f(s)</code> for <code>s</code> from <code>a</code> to <code>b</code>. <code>n</code> segments (120), <code>color</code>, <code>width</code>, <code>dash</code>, <code>opacity</code></td></tr>
+  <tr><td class="sig"><code>surface(f, (u0, u1), (v0, v1), opts)</code></td><td>A shaded mesh through <code>f(u, v)</code> in page space. <code>n</code>, <code>nv</code> (32), <code>fill</code>, <code>opacity</code>, <code>wire</code> (number of wire lines), <code>wireColor</code>, <code>wireWidth</code></td></tr>
+  <tr><td class="sig"><code>spring(a, b, opts)</code></td><td>A zig-zag spring between two points. <code>coils</code> (8), <code>r</code> (2.2 mm)</td></tr>
+</tbody></table>
+
+<h3>Plot frames</h3>
+<table><tbody>
+  <tr><td class="sig"><code>frame2d(origin, (w, h), (x0, x1), (y0, y1), opts)</code></td><td>A 2D plot area: bottom-left corner and size on the page, and the data ranges. Draws axes, ticks and grid. Options: <code>equal</code>, <code>polar</code>, <code>piX</code> (or <code>piTicks</code>), <code>piY</code>, <code>xlabel</code>, <code>ylabel</code>, <code>box</code>, <code>grid</code>, <code>axes</code>, <code>ticks</code> (<code>false</code> turns <code>grid</code>, <code>axes</code> and <code>ticks</code> off), <code>edge</code> (axes along the frame's edges instead of through 0), <code>color</code>, <code>gridColor</code>, <code>gridWidth</code>, <code>labelColor</code>, <code>labelSize</code>, <code>titleSize</code></td></tr>
+  <tr><td class="sig"><code>frame3d(center, size, (x0, x1), (y0, y1), (z0, z1), opts)</code></td><td>A textbook 3D box centred on the page point, <code>size</code> mm across. Options: <code>equal</code>, <code>zscale</code> (0.8), <code>yaw</code> and <code>tilt</code> (radians), <code>style</code> (<code>"box"</code>, <code>"axes"</code> or <code>"none"</code>), <code>labels</code> (three axis names), <code>piX</code>, <code>piY</code>, <code>piZ</code>, <code>ticks</code> (5), <code>panes</code>, <code>pane</code>, <code>color</code>, <code>labelColor</code>, <code>labelSize</code>, <code>titleSize</code></td></tr>
+  <tr><td class="sig"><code>F.map(p)</code>, <code>F.x0 … F.z1</code>, <code>B.floor</code></td><td>A frame maps a data point to the page (for any mark), and holds its ranges; a 3D frame also holds the height of its floor</td></tr>
+</tbody></table>
+
+<h3>Plots</h3>
+<p>The first argument is a frame. Colour maps are <code>viridis</code> (default), <code>ocean</code>, <code>warm</code>, <code>cool</code>, <code>magma</code> and <code>gray</code>.</p>
+<table><tbody>
+  <tr><td class="sig"><code>fplot(F, f, opts)</code></td><td>The graph <code>y = f(x)</code>, clipped to the frame and broken at poles. <code>from</code>, <code>to</code>, <code>n</code>, <code>color</code>, <code>label</code>, <code>labelSize</code></td></tr>
+  <tr><td class="sig"><code>pplot(F, g, (t0, t1), opts)</code></td><td>The parametric curve <code>g(t)</code>, in a 2D or 3D frame. <code>n</code>, <code>color</code>, <code>width</code>, <code>dash</code>, <code>opacity</code></td></tr>
+  <tr><td class="sig"><code>cplot(F, G, opts)</code></td><td>The implicit curve <code>G(x, y) = level</code>. <code>level</code> (0), <code>n</code></td></tr>
+  <tr><td class="sig"><code>region(F, cond, opts)</code></td><td>Shades where <code>cond(x, y)</code> is true. <code>fill</code>, <code>opacity</code>, <code>n</code></td></tr>
+  <tr><td class="sig"><code>quiver(F, v, opts)</code></td><td>Arrows of the vector field <code>v</code>, 2D or 3D. <code>n</code>, <code>color</code>, <code>colormap</code>, <code>scale</code>, <code>head</code>, <code>width</code></td></tr>
+  <tr><td class="sig"><code>streamlines(F, v, opts)</code></td><td>Flow lines of a 2D field. <code>n</code>, <code>len</code>, <code>step</code>, <code>color</code>, <code>width</code></td></tr>
+  <tr><td class="sig"><code>slopefield(F, f, opts)</code></td><td>Slope marks for <code>dy/dx = f(x, y)</code>. <code>n</code>, <code>color</code>, <code>width</code></td></tr>
+  <tr><td class="sig"><code>solcurve(F, f, (x0, y0), opts)</code></td><td>The solution of <code>dy/dx = f(x, y)</code> through a point. <code>color</code>, <code>dot</code>, <code>n</code></td></tr>
+  <tr><td class="sig"><code>splot(B, f, opts)</code></td><td>The surface <code>z = f(x, y)</code> with floor contours. <code>n</code>, <code>wire</code>, <code>wireColor</code>, <code>wireWidth</code>, <code>floor</code>, <code>levels</code> (9), <code>colormap</code>, <code>fill</code>, <code>opacity</code>, <code>clip</code></td></tr>
+  <tr><td class="sig"><code>psurf(B, g, (u0, u1), (v0, v1), opts)</code></td><td>The parametric surface <code>g(u, v)</code>. <code>n</code>, <code>nv</code>, <code>colorBy</code> (<code>"u"</code> or <code>"v"</code>), <code>colormap</code>, <code>fill</code>, <code>opacity</code>, <code>wire</code>, <code>wireColor</code>, <code>wireWidth</code></td></tr>
+  <tr><td class="sig"><code>isoplot(B, G, opts)</code></td><td>The implicit surface <code>G(x, y, z) = level</code>. <code>level</code> (0), <code>n</code>, <code>fill</code>, <code>opacity</code>, <code>colormap</code></td></tr>
+</tbody></table>
+
+<h3>Readers' controls and slides</h3>
+<table><tbody>
+  <tr><td class="sig"><code>slider(name, value, min, max, {step, label})</code></td><td>A number the reader can drag between <code>min</code> and <code>max</code> (0 and 1 by default). Gives <code>value</code> until the reader moves it.</td></tr>
+  <tr><td class="sig"><code>toggle(name, value, {label})</code></td><td>A checkbox: <code>1</code> or <code>0</code></td></tr>
+  <tr><td class="sig"><code>slide(title, {notes})</code>, <code>notes(text)</code></td><td>Start a slide; add speaker notes to the current slide</td></tr>
+</tbody></table>
+<p>Control names must be unique within a page. The values a reader sets are kept by the application, not in the file.</p>
+
+<h3>Simulation</h3>
+<table><tbody>
+  <tr><td class="sig"><code>ode(f, y0, t1, {t0, n})</code></td><td>Solves <code>y' = f(t, y)</code> from <code>t0</code> (0) to <code>t1</code> with the classic Runge–Kutta method in <code>n</code> steps (400). <code>y</code> is a number or a vector. Gives the list of <code>n + 1</code> states.</td></tr>
+  <tr><td class="sig"><code>odeat(f, y0, t, {t0, dt})</code></td><td>The state at time <code>t</code>, with steps of <code>dt</code> (0.01). <code>odeat(f, y0, t)</code> follows the timeline.</td></tr>
+</tbody></table>
+
+<h3>Physics and lab data</h3>
+<p>Data points for these functions are <code>(x, y)</code>, <code>(x, y, &#177;y)</code> or <code>(x, y, &#177;x, &#177;y)</code>.</p>
+<table><tbody>
+  <tr><td class="sig"><code>fbd(p, forces, opts)</code></td><td>A free-body diagram at point <code>p</code>, with an arrow for each force <code>{F, label, color, at}</code> (<code>F</code> is a vector). Options: <code>scale</code> or <code>len</code>, <code>box</code>, <code>axes</code> (tilted axes, for slopes), <code>components</code>, <code>net</code>, <code>netLabel</code>, <code>title</code>. Gives <code>{net, x, y, mag, along, perp}</code>.</td></tr>
+  <tr><td class="sig"><code>energybars(p, bars, opts)</code></td><td>An energy bar chart from its bottom-left corner, one bar per <code>{name, value, color}</code>; negative values hang below the line. Options: <code>size</code>, <code>max</code>, <code>unit</code>, <code>total</code>, <code>values</code>, <code>digits</code>, <code>title</code>. Gives <code>{total}</code>.</td></tr>
+  <tr><td class="sig"><code>fit(data, {origin})</code></td><td>The least-squares line through the data, with the steepest and shallowest lines that still pass through the error bars (<code>origin</code>: through <code>(0, 0)</code>). Gives <code>{m, b, dm, db, r2, mmax, mmin, bmax, bmin, n, method}</code>.</td></tr>
+  <tr><td class="sig"><code>labplot(F, data, opts)</code></td><td>Draws the data into a 2D frame with error bars, the best line and the steepest and shallowest lines, and gives the same result as <code>fit</code>. Options include <code>fit</code>, <code>worst</code>, <code>origin</code>, <code>color</code>, <code>lineColor</code>, <code>worstColor</code>, <code>from</code>, <code>to</code>, <code>mname</code>, <code>unit</code>, <code>cname</code>, <code>cunit</code>, <code>label</code>, <code>labelAt</code>, <code>labelSize</code>.</td></tr>
+  <tr><td class="sig"><code>measure(f, xs, {dy, rel, dx, noise, seed})</code></td><td>Simulated readings scattered around <code>y = f(x)</code> at each <code>x</code>, as <code>(x, y, &#177;x, &#177;y)</code>. Repeatable for the same <code>seed</code>.</td></tr>
+  <tr><td class="sig"><code>csv(text, {cols})</code></td><td>Points read from comma-, tab- or semicolon-separated numbers in a string; header lines are skipped, <code>cols</code> picks columns (counting from 0), and at most 20,000 rows are kept</td></tr>
+  <tr><td class="sig"><code>table(p, rows, {head, digits, w, h, size})</code></td><td>A table of values from its top-left corner. Gives the <code>y</code> of its bottom rule.</td></tr>
+  <tr><td class="sig"><code>mean(list)</code>, <code>stdev(list)</code></td><td>Mean, and sample standard deviation (dividing by <code>n &#8722; 1</code>)</td></tr>
+  <tr><td class="sig"><code>pm(v, dv, unit)</code>, <code>sci(x, n)</code></td><td>LaTeX for <code>(v &#177; dv)</code> with a unit, and for <code>x</code> to <code>n</code> significant figures (3), in scientific notation when that is shorter</td></tr>
+  <tr><td class="sig"><code>filter(list, f)</code></td><td>The items for which <code>f(item, index)</code> is true</td></tr>
+</tbody></table>
+
+<h2 id="ink">9. The ink line</h2>
+<p>Pen and highlighter drawings made on a page are stored on the file's last line:</p>
+<pre><code>//@ink [{"tool":"pen","color":"#e33b30","w":0.6,"pts":[100.5,150.25,null,101,151.5,null]}]</code></pre>
+<ul>
+  <li>The line is <code>//@ink</code>, one space, and a JSON array. It must be the last line: only white space may follow it. Anywhere else, or if its JSON doesn't parse, it is an ordinary comment.</li>
+  <li>Each stroke has <code>tool</code> (<code>"pen"</code> or <code>"hl"</code> for highlighter), <code>color</code> (<code>#</code> followed by 3 to 8 hex digits), <code>w</code> (width in mm, more than 0 and less than 50) and <code>pts</code>.</li>
+  <li><code>pts</code> is a flat list of <code>x, y, z</code> triples in page millimetres, at least one point. <code>z</code> is either a number (the height of the surface the ink was drawn on) or <code>null</code> (on the paper). All numbers are less than 100,000 in size.</li>
+  <li>An optional <code>slide</code> (an integer from 1 to 999) puts the stroke on that slide of a deck. Slides count from 0, so <code>1</code> is the second slide; without <code>slide</code>, the stroke is on the first.</li>
+  <li>A reader drops strokes that break these rules and keeps the rest. It also stops taking strokes once their <code>pts</code> add up to 2,000,000 numbers. A line with more than 5,000 strokes is not read as ink at all, and stays an ordinary comment.</li>
+</ul>
+
+<h2 id="limits">10. Limits</h2>
+<p>These limits keep a page from running forever or using too much memory. Going past one of these is an error, and the run stops:</p>
+<table><tbody>
+  <tr><td>Evaluation steps per run (each function call and loop pass counts one)</td><td>8,000,000</td></tr>
+  <tr><td>Nested user-function calls</td><td>400</td></tr>
+  <tr><td>Items in one range (<code>a..b</code> or <code>range</code>)</td><td>100,000</td></tr>
+  <tr><td>Page width and height</td><td>5000 mm</td></tr>
+  <tr><td>Sliders and toggles per page</td><td>40</td></tr>
+  <tr><td>Slides per deck</td><td>200</td></tr>
+</tbody></table>
+<p>These are caps: asking for more gives the cap.</p>
+<table><tbody>
+  <tr><td>Steps in one <code>ode</code> or <code>odeat</code></td><td>20,000</td></tr>
+  <tr><td>Segments in <code>curve</code>; grid size of <code>surface</code></td><td>5,000; 200 × 200</td></tr>
+</tbody></table>
+
+<h2 id="versions">11. Versions and compatibility</h2>
+<ul>
+  <li>Files carry no version number. New versions of LaTeX Modeler may add built-in names and options. A file that uses a name an older reader doesn't have fails there with an "unknown name" error, and options an older reader doesn't know are ignored.</li>
+  <li>Before December 2026, LaTeX Modeler (then called bdraw) saved the same files with the <code>.bd</code> extension. Readers should accept both, and write <code>.lmdl</code>.</li>
+  <li>LaTeX is typeset with MathJax 3, so labels can use what MathJax's TeX input supports. Commands that link out or style the page (<code>\href</code>, <code>\style</code>, <code>\class</code>, <code>\cssId</code>, picture glyphs) are accepted but have no effect.</li>
+</ul>
+
+<h2 id="security">12. Security considerations</h2>
+<ul>
+  <li><strong>Active content.</strong> An LMDL file is a program. LaTeX Modeler runs it in its own interpreter, never as JavaScript. The language only computes and draws: it has no way to read or write files, make network requests, open other documents or call into the application or the operating system. The <a href="#limits">limits</a> stop programs that would run forever or grow without bound.</li>
+  <li><strong>The ink line</strong> is read only as data, checked field by field as described in <a href="#ink">section 9</a>, and never run.</li>
+  <li><strong>LaTeX.</strong> MathJax's TeX input can carry links, styles and pictures. LaTeX Modeler removes them before a formula is drawn and again from the drawn SVG, so showing a page never contacts another site, and exported SVG and PDF files carry no links. Other software that typesets the LaTeX in an LMDL file should treat it as untrusted TeX input.</li>
+  <li><strong>Privacy.</strong> The format provides no encryption or signatures. A page can hold private material, such as handwritten notes, so send it over a protected channel such as HTTPS. LaTeX Modeler's share links carry the whole page after the <code>#</code> in the link.</li>
+  <li><strong>No outside resources.</strong> A file needs nothing from the network to be drawn. It uses no compression and no container format.</li>
+</ul>
+<p>LaTeX Modeler's full security policy, and how to report a problem, is in its <a href="https://github.com/smplesco/latex-modeler/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+
+<h2 id="mediatype">13. Media type</h2>
+<pre><code>Type name:              text
+Subtype name:           vnd.latexmodeler.lmdl
+Required parameters:    N/A
+Optional parameters:    charset; if present it must be "utf-8" (LMDL files are always UTF-8)
+Encoding considerations: binary (lines may end in LF, and the ink line can be longer than 998 octets)
+File extension:         .lmdl
+Magic number:           N/A
+Applications:           LaTeX Modeler (https://latexmodeler.app)
+Change controller:      smplesco</code></pre>
+<p>This media type is not yet registered with IANA. Until it is, software can also treat LMDL files as <code>text/plain</code>.</p>
+
+<footer>
+  <p>LMDL file format, version 1 (December 2026). © 2026 smplesco. LaTeX Modeler itself is all rights reserved; see its <a href="https://github.com/smplesco/latex-modeler/blob/main/LICENSE">LICENSE</a>.</p>
+  <p><a href="../">Open LaTeX Modeler</a> · <a href="https://github.com/smplesco/latex-modeler">Source on GitHub</a></p>
+</footer>
+
+</div>
+</body>
+</html>

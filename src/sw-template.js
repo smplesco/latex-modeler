@@ -23,7 +23,7 @@ self.addEventListener('fetch', e => {
   if (req.mode === 'navigate') {
     // fresh when online, the saved copy when not (allowing 4 s on a slow connection)
     e.respondWith((async () => {
-      const cached = () => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match(path.startsWith('figure') ? './figure.html' : './'));
+      const cached = () => caches.match(req, { ignoreSearch: true }).then(r => r || caches.match(path.startsWith('figure') ? './figure.html' : path.startsWith('lmdl') ? './lmdl/index.html' : './'));
       try {
         const net = await Promise.race([fetch(req), new Promise((_, rej) => setTimeout(() => rej(new Error('slow')), 4000))]);
         if (net && net.ok) { const copy = net.clone(); caches.open(CACHE).then(c => c.put(req, copy)); }
