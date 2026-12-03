@@ -224,7 +224,9 @@ Every plot frame on the page, and every hand-drawn 3D figure made with `onpage(.
 
 ### The `.lmdl` language in one minute
 
-```bd
+The full file format, with every built-in function, is at **[latexmodeler.app/lmdl](https://latexmodeler.app/lmdl/)**.
+
+```lmdl
 page("A4", "paper")                         // sizes: A3 A4 A5 letter … · styles: paper grid dots dark blueprint
 tex("\textbf{Title}", (105, 280), {size: 20})   // LaTeX at a point (mm, origin bottom-left)
 f(x) = sin(x) / x                           // functions; vectors are (x, y, z)

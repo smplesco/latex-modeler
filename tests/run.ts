@@ -3,7 +3,7 @@ import { autoModel, MODEL_EXAMPLES } from '../src/model/generate';
 import { antiderivative } from '../src/model/antideriv';
 import { parseLatex } from '../src/model/latex';
 import { compile, tryDiff, freeSyms } from '../src/model/sym';
-import { runProgram } from '../src/lang/interp';
+import { runProgram, BUILTIN_NAMES } from '../src/lang/interp';
 import { readFileSync, readdirSync } from 'node:fs';
 import { joinInk, splitInk } from '../src/inkfile';
 import { importTikZ } from '../src/import/tikz';
@@ -156,6 +156,25 @@ runHandTests((name, ok, info) => { n++; if (!ok) { fail++; console.log(`✗ hand
   check('an ink line in the middle is just a comment', splitInk('//@ink []\npage("A4")\n').code === '//@ink []\npage("A4")\n');
   check('broken ink is left as code', splitInk(code + '//@ink [{oops\n').code === code + '//@ink [{oops\n');
   check('bad strokes are dropped', !splitInk(code + '//@ink [{"tool":"pen","color":"red;x","w":1,"pts":[1,2,3]},{"tool":"pen","color":"#000","w":1,"pts":[1,2]}]\n').ink);
+}
+// the file format spec (public/lmdl/index.html): its examples run, its ink sample reads back, and it names every built-in
+{
+  const check = (name: string, ok: boolean, info = '') => { n++; if (!ok) { fail++; console.log('✗ spec      ' + name + (info ? ': ' + info : '')); } else console.log('✓ spec      ' + name); };
+  const html = readFileSync('public/lmdl/index.html', 'utf8');
+  const unhtml = (s: string) => s.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&');
+  const blocks = [...html.matchAll(/<pre><code>([\s\S]*?)<\/code><\/pre>/g)].map(m => unhtml(m[1]));
+  const pages = blocks.filter(b => /^page\(|\npage\(/.test(b));
+  check('it has example pages', pages.length >= 2);
+  pages.forEach((src, i) => {
+    try { const ctx = runProgram(src, 1, { measure: () => 10 }); check(`example ${i + 1} runs and draws`, ctx.prims.length > 3, ctx.prims.length + ' marks'); }
+    catch (e: any) { check(`example ${i + 1} runs and draws`, false, `line ${e.line}: ${e.message}`); }
+  });
+  const inkLine = blocks.find(b => b.startsWith('//@ink '));
+  const read = inkLine ? splitInk('page("A4")\n' + inkLine.trim() + '\n') : null;
+  check('the ink sample reads back as one stroke', read?.ink?.length === 1 && read.ink[0].pts.length === 6);
+  const named = new Set((unhtml(html.replace(/<[^>]+>/g, ' ')).match(/[A-Za-z_][A-Za-z0-9_]*/g) || []));
+  const missing = [...BUILTIN_NAMES].filter(k => !named.has(k));
+  check('every built-in name is documented', missing.length === 0, missing.join(', '));
 }
 console.log('\nkinds:', kinds);
 console.log(`${n - fail}/${n} passed`);
