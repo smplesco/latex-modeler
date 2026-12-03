@@ -854,7 +854,7 @@ window.addEventListener('hashchange', () => {
   if (/^#s=/.test(location.hash)) { openShared(location.hash); return; }
   let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { return; }
   if (!h) { if (current) showHome(); return; }
-  const open = docs.find(d => slug(d.name) === h), ex = LIBRARY.find(e => slug(e.file) === h || e.key === libKeyNow(h));
+  const open = docs.find(d => slug(d.name) === h), ex = LIBRARY.find(e => slug(e.file) === h || e.key === byKey(h)?.key);
   if (open) { if (open.id !== current) openDoc(open.id); } else if (ex) openExample(ex);
 });
 
@@ -1144,7 +1144,7 @@ async function boot() {
     let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* ignore */ }
     if (h) {
       const open = docs.find(d => slug(d.name) === h);
-      const ex = LIBRARY.find(e => slug(e.file) === h || e.key === libKeyNow(h));
+      const ex = LIBRARY.find(e => slug(e.file) === h || e.key === byKey(h)?.key);
       if (open) target = open.id; else if (ex) openExample(ex);
     }
   }
