@@ -1,0 +1,44 @@
+// Collisions — two carts collide; momentum is always conserved, kinetic energy only when the collision is elastic.
+page("A5 landscape", "paper")
+duration(6)
+
+m1 = slider("m1", 2, 0.5, 6, {label: "m_1\ (\mathrm{kg})", step: 0.1})
+m2 = slider("m2", 1, 0.5, 6, {label: "m_2\ (\mathrm{kg})", step: 0.1})
+u1 = slider("u1", 3, 0.5, 6, {label: "u_1\ (\mathrm{m/s})", step: 0.1})
+u2 = slider("u2", -1, -6, 3, {label: "u_2\ (\mathrm{m/s})", step: 0.1})
+e = slider("e", 1, 0, 1, {label: "\text{elasticity } e", step: 0.01})
+
+P = m1 * u1 + m2 * u2
+v1 = (P - m2 * e * (u1 - u2)) / (m1 + m2)
+v2 = (P + m1 * e * (u1 - u2)) / (m1 + m2)
+
+tex("\textbf{Collisions}", (14, 138), {size: 15, anchor: "w"})
+tex("m_1u_1 + m_2u_2 = m_1v_1 + m_2v_2, \qquad v_2 - v_1 = e(u_1 - u_2)", (14, 129), {size: 9.5, anchor: "w", color: "#555"})
+
+// positions (m): the carts start 5.4 m apart and meet when the gap closes
+gap = 5.4
+tc = u1 > u2 ? gap / (u1 - u2) : 1e9
+x1(s) = s < tc ? -3 + u1 * s : -3 + u1 * tc + v1 * (s - tc)
+x2(s) = s < tc ? 3 + u2 * s : 3 + u2 * tc + v2 * (s - tc)
+px(x) = 105 + 9 * x
+line((14, 100), (196, 100), {width: 0.4})
+cart(xc, w, col, lab) = {
+  X = px(xc)
+  rect((X - w, 101), (2 * w, 8), {fill: col})
+  dot((X - w + 2, 101), {r: 1.2, color: "#333"})
+  dot((X + w - 2, 101), {r: 1.2, color: "#333"})
+  tex(lab, (X, 105), {size: 8, color: "#ffffff"})
+}
+cart(clamp(x1(t), -10, 10), 2.7 + 0.6 * sqrt(m1), "#2b6cb0", "m_1")
+cart(clamp(x2(t), -10, 10), 2.7 + 0.6 * sqrt(m2), "#e08a1e", "m_2")
+tex(t < tc ? "\text{before}" : "\text{after}", (105, 116), {size: 9, color: "#666"})
+
+// momentum and kinetic energy, before and after (both momentum charts share a scale)
+pmax = max(abs(m1 * u1), abs(m2 * u2), abs(P), abs(m1 * v1), abs(m2 * v2), 1) * 1.1
+energybars((22, 26), [{name: "p_1", value: m1 * u1, color: "#2b6cb0"}, {name: "p_2", value: m2 * u2, color: "#e08a1e"}, {name: "p", value: P, color: "#8a4fd6"}], {size: (36, 50), max: pmax, unit: "\mathrm{kg\,m/s}", digits: 1, title: "\text{momentum before}"})
+energybars((66, 26), [{name: "p_1", value: m1 * v1, color: "#2b6cb0"}, {name: "p_2", value: m2 * v2, color: "#e08a1e"}, {name: "p", value: P, color: "#8a4fd6"}], {size: (36, 50), max: pmax, unit: "\mathrm{kg\,m/s}", digits: 1, title: "\text{momentum after}"})
+K0 = m1 * u1^2 / 2 + m2 * u2^2 / 2
+K1 = m1 * v1^2 / 2 + m2 * v2^2 / 2
+energybars((128, 26), [{name: "K_{\text{before}}", value: K0, color: "#2e9e5b"}, {name: "K_{\text{after}}", value: K1, color: "#2e9e5b"}, {name: "\text{lost}", value: K0 - K1, color: "#d64545"}], {size: (42, 50), max: max(K0, 1), unit: "J", digits: 1, title: "\text{kinetic energy}"})
+tex("v_1 = " + fmt(v1, 2) + ", \; v_2 = " + fmt(v2, 2) + "\,\mathrm{m/s}", (190, 92), {size: 8.5, anchor: "e"})
+tex(e > 0.995 ? "\text{elastic: no kinetic energy lost}" : e < 0.005 ? "\text{perfectly inelastic: they stick together}" : "\text{inelastic: some kinetic energy becomes heat and sound}", (105, 12), {size: 8, color: "#555"})

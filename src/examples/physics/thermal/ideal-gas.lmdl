@@ -1,0 +1,44 @@
+// Kinetic theory of gases — fast particles hitting the walls make the pressure; heat the gas or squeeze it and watch P change.
+page("A5 landscape", "paper")
+duration(8)
+
+T = slider("T", 300, 100, 800, {label: "T\ (\mathrm{K})", step: 1})
+V = slider("V", 2, 0.6, 4, {label: "V\ (\mathrm{L})", step: 0.01})
+n = 0.1
+R = 8.314
+P = n * R * T / V                       // kPa, because the volume is in litres
+mN2 = 0.028 / 6.022e23
+kB = 1.381e-23
+
+tex("\textbf{Kinetic theory of gases}", (14, 138), {size: 15, anchor: "w"})
+tex("PV = nRT, \qquad \tfrac12 m\overline{v^2} = \tfrac32 k_B T", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+// the cylinder; the piston sits higher for a bigger volume
+ht = 16 + 22 * V
+line((16, 20 + ht + 30), (16, 20), (60, 20), (60, 20 + ht + 30), {width: 0.5})
+rect((16, 20 + ht), (44, 3), {fill: "#555"})
+line((38, 23 + ht), (38, 118), {width: 1, color: "#555"})
+tri(u) = abs(u % 2 - 1)
+sp = 0.2 * sqrt(T / 300)
+for k in 0..40 {
+  px = 17.5 + 41 * tri(rand(k) * 2 + sp * t * (0.5 + rand(k + 7)))
+  py = 21.5 + (ht - 3) * tri(rand(k + 3) * 2 + sp * t * (0.5 + rand(k + 11)))
+  dot((px, py), {r: 0.75, color: hsl(clamp(240 - (T - 100) / 3, 0, 240), 75, 48)})
+}
+tex("P = " + fmt(P, 0) + "\,\mathrm{kPa}", (38, 13), {size: 9})
+
+// the state on a P–V diagram, with isotherms
+F = frame2d((80, 72), (108, 44), (0, 4.5), (0, 1200), {xlabel: "V\ (\mathrm{L})", ylabel: "P\ (\mathrm{kPa})", labelSize: 6.5})
+for Ti in [100, 200, 300, 400, 600, 800] { fplot(F, v => n * R * Ti / v, {color: "#d6dbe2", width: 0.25, from: 0.3}) }
+fplot(F, v => n * R * T / v, {color: "#d64545", from: 0.3})
+dot(F.map((V, P)), {r: 1.1, color: "#d64545"})
+tex(str(T) + "\,\mathrm{K} \text{ isotherm}", F.map((3.4, n * R * T / 3.4)) + (0, 3), {size: 7, color: "#d64545"})
+
+// how fast the molecules move (nitrogen)
+fMB(v) = 4 * pi * (mN2 / (2 * pi * kB * T))^1.5 * v^2 * exp(-mN2 * v^2 / (2 * kB * T))
+G = frame2d((80, 18), (108, 34), (0, 1500), (0, 0.0035), {xlabel: "v\ (\mathrm{m/s})", ylabel: "\text{share}", labelSize: 6.5, ticks: false})
+region(G, (x, y) => y <= fMB(x), {fill: "#1f6fd1", opacity: 0.2})
+fplot(G, fMB, {color: "#1f6fd1"})
+vr = sqrt(3 * kB * T / mN2)
+line(G.map((vr, 0)), G.map((vr, fMB(vr))), {dash: 0.6, width: 0.25})
+tex("v_{\text{rms}} = " + fmt(vr, 0) + "\,\mathrm{m/s}", G.map((vr, fMB(vr))) + (2, 2), {size: 7.5, anchor: "w"})

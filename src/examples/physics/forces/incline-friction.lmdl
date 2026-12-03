@@ -1,0 +1,35 @@
+// Block on an incline — a free-body diagram on tilted axes; tip the slope past the angle of friction and the block slides.
+page("A5 landscape", "paper")
+duration(6)
+
+ang = slider("angle", 25, 0, 60, {label: "\theta\ (^\circ)", step: 0.5})
+mus = slider("mus", 0.5, 0, 1, {label: "\mu_s", step: 0.01})
+muk = slider("muk", 0.35, 0, 1, {label: "\mu_k", step: 0.01})
+m = 2
+g = 9.81
+th = rad(ang)
+u = (cos(th), sin(th))           // up the slope
+nrm = (-sin(th), cos(th))        // out of the slope
+N = m * g * cos(th)
+down = m * g * sin(th)
+slides = tan(th) > mus
+f = slides ? muk * N : down
+a = slides ? max(0, g * (sin(th) - muk * cos(th))) : 0
+
+tex("\textbf{Block on an incline}", (14, 138), {size: 15, anchor: "w"})
+tex(slides ? "\tan\theta > \mu_s: \text{ it slides, } a = g(\sin\theta - \mu_k\cos\theta) = " + fmt(a, 2) + "\,\mathrm{m/s^2}" : "\tan\theta \le \mu_s: \text{ static friction holds it still}", (14, 129), {size: 9.5, anchor: "w", color: slides ? "#d64545" : "#2e9e5b"})
+
+A = (16, 20)
+Lr = 100
+poly([A, A + (Lr * cos(th), 0), A + Lr * u], {fill: "#e9edf2", stroke: "#555"})
+arc(A, 12, 0, th, {width: 0.25})
+tex("\theta", A + 15 * (cos(th / 2), sin(th / 2)), {size: 8.5})
+tt = t % 6
+s0 = 82 - min(76, 10 * a * tt^2 / 2)
+c = A + s0 * u + 5 * nrm
+poly([c - 5 * u - 5 * nrm, c + 5 * u - 5 * nrm, c + 5 * u + 5 * nrm, c - 5 * u + 5 * nrm], {fill: "#2b6cb0", stroke: "#1d4f86"})
+
+// the free-body diagram, with the axes tilted along the slope
+fbd((158, 72), [{F: (0, -m * g), label: "\vec F_g"}, {F: N * nrm, label: "\vec F_N"}, {F: f * u, label: slides ? "\vec f_k" : "\vec f_s"}], {box: 9, axes: th, components: true, net: true, len: 28, title: "\text{the block (2 kg)}"})
+tex("F_N = mg\cos\theta = " + fmt(N, 1) + "\,\mathrm{N}", (158, 18), {size: 8})
+tex("f = " + fmt(f, 1) + "\,\mathrm{N} \quad (\text{at most } \mu_s F_N = " + fmt(mus * N, 1) + "\,\mathrm{N})", (158, 11), {size: 7.5, color: "#555"})

@@ -1,0 +1,36 @@
+// Roller coaster — energy bars follow the car: gravitational energy turns into kinetic energy, and friction turns some into heat.
+page("A5 landscape", "paper")
+duration(12)
+
+cr = slider("cr", 0.02, 0, 0.12, {label: "\text{friction } c_r", step: 0.002})
+m = 50
+g = 9.81
+h(x) = 3.2 + 2.6 * cos(0.62 * x) - 0.1 * x
+hp(x) = -2.6 * 0.62 * sin(0.62 * x) - 0.1
+h0 = h(0)
+
+tex("\textbf{Roller coaster}", (14, 138), {size: 15, anchor: "w"})
+tex("mgh_0 = \tfrac12 mv^2 + mgh + E_{\text{th}}", (14, 129), {size: 9.5, anchor: "w", color: "#555"})
+
+// state: (x, distance along the track); the speed comes from the energy that is left
+spd(y) = sqrt(max(0, 2 * g * (h0 - h(y.x)) - 2 * cr * g * y.y))
+f(s, y) = y.x >= 10 ? (0, 0) : (spd(y) / sqrt(1 + hp(y.x)^2), spd(y))
+st = odeat(f, (0.03, 0), t, {dt: 0.01})
+x = min(st.x, 10)
+v = spd(st)
+
+F = frame2d((14, 22), (126, 90), (0, 10), (0, 7), {equal: true, xlabel: "x\ (\mathrm{m})", ylabel: "h\ (\mathrm{m})", labelSize: 7})
+region(F, (u, w) => w <= h(u), {fill: "#e9edf2"})
+fplot(F, h, {color: "#555", width: 0.5})
+line(F.map((0, h0)), F.map((10, h0)), {dash: 0.8, width: 0.2, color: "#9aa1aa"})
+tex("\text{start height}", F.map((10, h0)) + (0, 2), {size: 7, anchor: "se", color: "#6b7280"})
+nx = -hp(x) / sqrt(1 + hp(x)^2)
+ny = 1 / sqrt(1 + hp(x)^2)
+dot(F.map((x, h(x))) + 2.2 * (nx, ny), {r: 2.2, color: "#d64545"})
+
+K = m * v^2 / 2
+U = m * g * h(x)
+Eth = m * g * cr * st.y
+energybars((152, 44), [{name: "K", value: K}, {name: "U_g", value: U}, {name: "E_{\text{th}}", value: Eth}], {size: (40, 62), max: m * g * h0, total: true, unit: "J", digits: 0, title: "\text{energy (J)}"})
+tex("v = " + fmt(v, 2) + "\,\mathrm{m/s}", (172, 28), {size: 9})
+tex(v < 0.02 && x < 10 ? "\text{stuck: not enough energy to climb}" : "", (172, 21), {size: 7.5, color: "#d64545"})

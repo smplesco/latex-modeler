@@ -1,0 +1,47 @@
+// Crossing a river — the boat's velocity through the water plus the current gives its velocity over the ground.
+page("A5 landscape", "paper")
+duration(8)
+
+vb = slider("vb", 3, 0.5, 6, {label: "v_{\text{boat}}\ (\mathrm{m/s})", step: 0.1})
+vw = slider("vw", 2, 0, 5, {label: "v_{\text{current}}\ (\mathrm{m/s})", step: 0.1})
+aim = slider("aim", 0, -70, 70, {label: "\text{aim upstream } (^\circ)", step: 1})
+
+tex("\textbf{Crossing a river}", (14, 138), {size: 15, anchor: "w"})
+tex("\vec v_{\text{ground}} = \vec v_{\text{boat}} + \vec v_{\text{current}}", (14, 129), {size: 9.5, anchor: "w", color: "#555"})
+
+W = 60              // the river is 60 m wide
+k = 80 / W          // mm on the page per metre
+rect((14, 26), (182, 80), {fill: "#d7e8f7"})
+line((14, 26), (196, 26), {width: 0.6})
+line((14, 106), (196, 106), {width: 0.6})
+for i in 0..7 { for j in 0..3 {
+  xq = 18 + ((i * 27 + t * vw * 5) % 172)
+  arrow((xq, 40 + j * 24), (xq + 4 + 2 * vw, 40 + j * 24), {color: "#8db3d8", width: 0.25})
+} }
+
+th = rad(aim)
+vbx = -vb * sin(th)
+vby = vb * cos(th)
+vgx = vbx + vw
+Tc = W / vby
+O = (70, 26)
+P(s) = O + k * (vgx * s, vby * s)
+line(O, P(Tc), {dash: 0.9, width: 0.2, color: "#777"})
+tt = Tc * min(1, t / 8)
+B = P(tt)
+poly([B + 3 * (-sin(th), cos(th)) * 1.4, B + 1.8 * (cos(th), sin(th)) - 1.6 * (-sin(th), cos(th)), B - 1.8 * (cos(th), sin(th)) - 1.6 * (-sin(th), cos(th))], {fill: "#8a5a2b"})
+
+// the vector triangle, 6 mm per m/s, drawn at the boat
+s6 = 6
+arrow(B, B + s6 * (vbx, vby), {color: "#1f6fd1", width: 0.4})
+arrow(B + s6 * (vbx, vby), B + s6 * (vgx, vby), {color: "#4aa3c9", width: 0.4})
+arrow(B, B + s6 * (vgx, vby), {color: "#2e9e5b", width: 0.5})
+tex("\vec v_{\text{boat}}", B + s6 * (vbx, vby) + (-2, 2.5), {size: 7.5, color: "#1f6fd1", anchor: "e"})
+tex("\vec v_{\text{ground}}", B + s6 * (vgx, vby) + (2, 1), {size: 7.5, color: "#2e9e5b", anchor: "w"})
+
+drift = vgx * Tc
+tex("\text{crossing time } t = \frac{W}{v_{\text{boat}}\cos\theta} = " + fmt(Tc, 1) + "\,\mathrm{s}", (196, 138), {size: 8.5, anchor: "e"})
+tex(drift >= 0 ? "\text{lands } " + fmt(drift, 1) + "\,\mathrm{m} \text{ downstream}" : "\text{lands } " + fmt(-drift, 1) + "\,\mathrm{m} \text{ upstream}", (196, 129), {size: 8.5, anchor: "e"})
+tex(vw < vb ? "\text{to land straight across, aim } \arcsin\frac{v_{\text{current}}}{v_{\text{boat}}} = " + fmt(deg(asin(vw / vb)), 1) + "^\circ \text{ upstream}" : "\text{the current is too fast to cross straight}", (105, 14), {size: 8, color: "#555"})
+arrow((18, 28), (18, 104), {both: true, width: 0.2, color: "#555"})
+tex("60\,\mathrm{m}", (20, 66), {size: 7.5, anchor: "w", color: "#555"})

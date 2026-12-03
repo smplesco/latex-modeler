@@ -1,0 +1,38 @@
+// A charged particle in a magnetic field — the force is always sideways, so it circles; any motion along the field turns the circle into a helix.
+page("A5 landscape", "paper")
+duration(8)
+
+Bf = slider("B", 0.8, 0.3, 2, {label: "B\ (\mathrm{T})", step: 0.01})
+ang = slider("angle", 70, 10, 90, {label: "\text{angle between } \vec v \text{ and } \vec B\ (^\circ)", step: 1})
+mp = 1.673e-27
+q = 1.602e-19
+v = 1e6                                     // a proton at a thousand km/s
+th = rad(ang)
+r = mp * v * sin(th) / (q * Bf) * 100       // cm
+T = 2 * pi * mp / (q * Bf)
+pitch = v * cos(th) * T * 100               // cm per turn
+
+tex("\textbf{Charged particle in a magnetic field}", (14, 138), {size: 15, anchor: "w"})
+tex("\vec F = q\vec v \times \vec B, \qquad r = \frac{mv_\perp}{qB}, \qquad T = \frac{2\pi m}{qB}", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+Bx = frame3d((66, 62), 68, (-4, 4), (-4, 4), (0, 30), {labels: ["x\ (\mathrm{cm})", "y", "z"], zscale: 1.1, ticks: 3})
+for i in 0..3 { for j in 0..3 { arrow(Bx.map((-3 + 3 * i, -3 + 3 * j, 0)), Bx.map((-3 + 3 * i, -3 + 3 * j, 30)), {color: "#b9c3cf", width: 0.2}) } }
+tex("\vec B", Bx.map((3, -3, 30)) + (2, 2), {size: 9, color: "#7d8a99"})
+pos(ph) = (r * cos(ph) - r, -r * sin(ph), pitch * ph / (2 * pi))
+turns = pitch > 0.01 ? min(5, 30 / pitch) : 5
+pplot(Bx, pos, (0, 2 * pi * turns), {color: "#d64545", width: 0.4, n: 800})
+ph = 2 * pi * turns * t / 8
+P = pos(ph)
+vel = normalize((-r * sin(ph), -r * cos(ph), pitch / (2 * pi)))
+arrow(Bx.map(P), Bx.map(P + 2.5 * vel), {color: "#2e9e5b", width: 0.4})
+arrow(Bx.map(P), Bx.map(P + 2.2 * (-cos(ph), sin(ph), 0)), {color: "#8a4fd6", width: 0.4})
+dot(Bx.map(P), {r: 1.3, color: "#d64545"})
+
+tex("r = " + fmt(r, 2) + "\,\mathrm{cm}", (136, 104), {size: 9.5, anchor: "w"})
+tex("T = " + sci(T, 3) + "\,\mathrm{s}", (136, 95), {size: 9.5, anchor: "w"})
+tex("\text{pitch} = " + fmt(pitch, 2) + "\,\mathrm{cm}", (136, 86), {size: 9.5, anchor: "w"})
+tex("\vec v", (136, 74), {size: 9, anchor: "w", color: "#2e9e5b"})
+tex("\vec F \text{ (always towards the axis)}", (144, 74), {size: 8.5, anchor: "w", color: "#8a4fd6"})
+tex("\text{the force does no work: the speed never changes}", (136, 63), {size: 7.5, anchor: "w", color: "#666"})
+tex("\begin{array}{l}\text{at } 90^\circ \text{ it goes round in a circle;} \\ \text{the period doesn't depend on the speed}\end{array}", (136, 53), {size: 7.5, anchor: "w", color: "#666"})
+tex("\text{a proton at } 10^6\,\mathrm{m/s}", (136, 40), {size: 7.5, anchor: "w", color: "#666"})

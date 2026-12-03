@@ -1,0 +1,42 @@
+// Greenhouse effect — Earth's temperature balances sunlight absorbed against infrared emitted; a lower emissivity traps heat.
+page("A5 landscape", "paper")
+
+al = slider("albedo", 0.3, 0.05, 0.7, {label: "\text{albedo } \alpha", step: 0.01})
+em = slider("emissivity", 0.61, 0.3, 1, {label: "\text{emissivity } \varepsilon", step: 0.01})
+S = 1361
+sigma = 5.67e-8
+Tq(a, e) = ((1 - a) * S / (4 * e * sigma))^0.25
+Te = Tq(al, em)
+
+tex("\textbf{Greenhouse effect}", (14, 138), {size: 15, anchor: "w"})
+tex("\text{in} = \text{out}: \quad (1 - \alpha)\frac{S}{4} = \varepsilon\sigma T^4 \;\Rightarrow\; T = " + fmt(Te, 0) + "\,\mathrm{K} = " + fmt(Te - 273, 0) + "^\circ\mathrm{C}", (14, 127), {size: 9.5, anchor: "w", color: "#555"})
+
+// each flow is a band whose width is its power per square metre
+k = 0.055
+band(xc, w, ya, yb, col) = {
+  d = yb > ya ? 1 : -1
+  tip = yb
+  base = yb - d * 6
+  poly([(xc - w / 2, ya), (xc + w / 2, ya), (xc + w / 2, base), (xc + w / 2 + 3, base), (xc, tip), (xc - w / 2 - 3, base), (xc - w / 2, base)], {fill: col, opacity: 0.85})
+}
+inS = S / 4
+c = (60, 30)
+circle(c, 15, {fill: "#5d8fc9", stroke: "#2b5d94"})
+arc(c, 19, 0, pi, {color: "#a9cdf0", width: 1.2})
+tex(fmt(Te - 273, 0) + "^\circ\mathrm{C}", c, {size: 9, color: "#ffffff"})
+band(32, inS * k, 108, 52, "#f2c14e")
+band(56, al * inS * k, 52, 104, "#f0dc9a")
+band(88, (1 - al) * inS * k, 50, 104, "#d64545")
+tex("\text{sunlight in}", (32, 118), {size: 7.5})
+tex(fmt(inS, 0) + "\,\mathrm{W/m^2}", (32, 113), {size: 7})
+tex("\text{reflected}", (56, 113), {size: 7.5})
+tex(fmt(al * inS, 0) + "\,\mathrm{W/m^2}", (56, 108), {size: 7})
+tex("\text{infrared out}", (88, 113), {size: 7.5, color: "#d64545"})
+tex(fmt((1 - al) * inS, 0) + "\,\mathrm{W/m^2}", (88, 108), {size: 7, color: "#d64545"})
+
+F = frame2d((124, 26), (64, 76), (0.3, 1), (220, 340), {xlabel: "\varepsilon", ylabel: "T\ (\mathrm{K})", labelSize: 7})
+fplot(F, e => Tq(al, e), {color: "#d64545"})
+line(F.map((0.3, 288)), F.map((1, 288)), {dash: 0.7, width: 0.2, color: "#2e9e5b"})
+tex("\text{today: } 288\,\mathrm{K}", F.map((0.95, 288)) + (0, 2.5), {size: 7, anchor: "e", color: "#2e9e5b"})
+dot(F.map((em, Te)), {r: 1.1, color: "#d64545"})
+tex("\text{more greenhouse gases: lower } \varepsilon \text{, warmer surface}", (155, 14), {size: 7.5, color: "#666"})

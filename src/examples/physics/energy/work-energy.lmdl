@@ -1,0 +1,37 @@
+// Work–energy theorem — the area under the force–displacement graph is the work done, and it all becomes kinetic energy.
+page("A5 landscape", "paper")
+duration(8)
+
+F0 = slider("F0", 8, 0, 20, {label: "F_0\ (\mathrm{N})", step: 0.1})
+c = slider("c", -1, -3, 3, {label: "c\ (\mathrm{N/m})", step: 0.05})
+m = 2
+X = 6
+Fx(x) = max(0, F0 + c * x)
+Wd(x) = x <= 0 ? 0 : sum(map(linspace(0, x, 120), u => Fx(u))) * x / 120
+
+tex("\textbf{Work–energy theorem}", (14, 138), {size: 15, anchor: "w"})
+tex("W = \int F\,dx = \Delta K, \qquad F(x) = F_0 + cx", (14, 129), {size: 9.5, anchor: "w", color: "#555"})
+
+// position comes from the energy gained: v = sqrt(2W/m), integrated step by step
+f(s, y) = (sqrt(2 * Wd(y) / m) + 0.001)
+xn = min(odeat(f, 0, t, {dt: 0.02}), X)
+v = sqrt(2 * Wd(xn) / m)
+
+// the block on the floor
+line((14, 108), (124, 108), {width: 0.4})
+bx = 18 + 100 * xn / X
+rect((bx - 4, 108), (8, 8), {fill: "#2b6cb0", stroke: "#1d4f86"})
+if Fx(xn) > 0 { arrow((bx - 4 - 2 - 0.8 * Fx(xn), 112), (bx - 4, 112), {color: "#d64545", width: 0.45}) }
+tex("\vec F", (bx - 6 - 0.8 * Fx(xn), 116), {size: 8, color: "#d64545"})
+arrow((bx, 121), (bx + 2 * v, 121), {color: "#2e9e5b", width: 0.35})
+
+// the F–x graph with the work done so far shaded
+ymax = max(F0, F0 + c * X, 1) * 1.2
+G = frame2d((20, 22), (104, 72), (0, X), (0, ymax), {xlabel: "x\ (\mathrm{m})", ylabel: "F\ (\mathrm{N})", labelSize: 7})
+region(G, (u, w) => u <= xn && w <= Fx(u), {fill: "#d64545", opacity: 0.22})
+fplot(G, Fx, {color: "#d64545"})
+dot(G.map((xn, Fx(xn))), {r: 0.9})
+tex("W = " + fmt(Wd(xn), 1) + "\,\mathrm{J}", G.map((xn / 2, Fx(xn / 2) / 2)), {size: 8.5})
+
+energybars((150, 40), [{name: "W", value: Wd(xn), color: "#d64545"}, {name: "K", value: m * v^2 / 2, color: "#1f6fd1"}], {size: (36, 66), max: max(Wd(X), 1), unit: "J", digits: 1, title: "\text{work and kinetic energy}"})
+tex("v = " + fmt(v, 2) + "\,\mathrm{m/s} \;\; (m = 2\,\mathrm{kg})", (168, 24), {size: 8.5})

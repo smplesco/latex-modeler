@@ -1,0 +1,49 @@
+// Lab: a spring constant from Hooke's law — hang masses, measure the extension with a ruler; F against x is a line of gradient k.
+page("A4", "paper")
+
+kt = slider("k", 25, 5, 60, {label: "\text{the spring's real } k\ (\mathrm{N/m})", step: 0.5})
+dx = slider("dx", 1, 0.5, 3, {label: "\text{ruler uncertainty } (\mathrm{mm})", step: 0.1})
+past = toggle("past", 0, {label: "\text{load it past the elastic limit}"})
+seed = slider("seed", 1, 1, 30, {label: "\text{run the experiment again}", step: 1})
+g = 9.81
+ms = past ? [50, 100, 150, 200, 250, 300, 350, 400, 450, 500] : [50, 100, 150, 200, 250, 300, 350, 400]
+lim = 0.62 * 400 * g / 1000                    // where the spring stops obeying Hooke's law (N)
+ext(F) = F <= lim ? F / kt : lim / kt + (F - lim) / kt * (1 + 2.2 * (F - lim) / lim)
+raw = measure(w => 1000 * ext(w * g / 1000), ms, {dy: dx, noise: 0.8, seed: seed})
+data = map(raw, p => (p.y / 1000, p.x * g / 1000, dx / 1000, 0))   // x (m) across, F (N) up
+lin = filter(data, p => p.y <= lim * 1.001)
+
+tex("\textbf{Lab: Hooke's law}", (105, 281), {size: 19})
+tex("F = kx \qquad E_p = \tfrac12 kx^2 = \text{area under the } F\text{–}x \text{ graph}", (105, 268), {size: 12})
+line((20, 260), (190, 260), {width: 0.3})
+
+rows = map(range(len(raw)), i => [str(ms[i]), fmt(data[i].y, 3), fmt(raw[i].y, 1)])
+table((20, 252), rows, {head: ["m\ (\mathrm{g})", "F = mg\ (\mathrm{N})", "x\ (\mathrm{mm}) \pm " + fmt(dx, 1)], w: [18, 26, 30], h: 5.6, size: 8})
+
+xm = max(map(data, p => p.x)) * 1.15
+G = frame2d((108, 186), (82, 62), (0, xm), (0, 5.4), {xlabel: "x\ (\mathrm{m})", ylabel: "F\ (\mathrm{N})", labelSize: 7})
+f = labplot(G, lin, {label: false})
+if past { labplot(G, filter(data, p => p.y > lim * 1.001), {fit: false, color: "#d64545"}) }
+xl = max(map(lin, p => p.x))
+region(G, (x, y) => x <= xl && y <= f.m * x + f.b && y >= 0, {fill: "#2e9e5b", opacity: 0.15})
+
+tex("\text{Results}", (20, 168), {size: 11.5, anchor: "w"})
+tex("k = \text{gradient} = " + pm(f.m, f.dm, "\mathrm{N/m}"), (20, 157), {size: 10, anchor: "w", color: "#1f6fd1"})
+tex("\text{the page's spring: } k = " + fmt(kt, 1) + "\,\mathrm{N/m}", (20, 148), {size: 8.5, anchor: "w", color: "#666"})
+tex("E_p \text{ stored at } x = " + fmt(1000 * xl, 0) + "\,\mathrm{mm}: \ \tfrac12 kx^2 = " + fmt(f.m * xl^2 / 2, 3) + "\,\mathrm{J} \text{ (the green area)}", (20, 139), {size: 8.5, anchor: "w"})
+if past { tex("\text{red points: past the elastic limit, left out of the fit; the spring is now stretched for good}", (20, 130), {size: 8, anchor: "w", color: "#d64545"}) }
+
+// the spring with the heaviest mass on it
+top = 118
+line((40, top), (70, top), {width: 0.6})
+xs = 1000 * ext(ms[len(ms) - 1] * g / 1000)
+bot = top - 12 - min(44, xs * 0.35)
+spring((55, top), (55, bot), {coils: 12, r: 3, width: 0.3})
+rect((49, bot - 10), (12, 10), {fill: "#7d8794"})
+tex(str(ms[len(ms) - 1]) + "\,\mathrm{g}", (55, bot - 5), {size: 7, color: "#fff"})
+for k2 in 0..7 { line((76, top - 10 * k2), (79, top - 10 * k2), {width: 0.2}) }
+line((77.5, top), (77.5, top - 60), {width: 0.3})
+tex("\text{ruler}", (82, top - 4), {size: 7, anchor: "w", color: "#666"})
+
+line((20, 36), (190, 36), {width: 0.2, color: "#b8bec6"})
+tex("\begin{array}{l}\text{The extension is the reading minus the unloaded length; a ruler read by eye is good to about } \pm 1\,\mathrm{mm}. \\ \text{Only the straight part of the graph obeys Hooke's law: fit that part alone.}\end{array}", (20, 27), {size: 8, anchor: "w", color: "#555"})

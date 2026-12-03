@@ -1,0 +1,27 @@
+// Radioactive decay — each nucleus decays at random, but the number left halves every half-life.
+page("A5 landscape", "paper")
+duration(20)
+
+th = slider("half", 4, 1, 8, {label: "T_{1/2}\ (\mathrm{s})", step: 0.1})
+lam = log(2) / th
+N0 = 400
+life(i) = -log(1 - rand(i, 7)) / lam               // when nucleus i decays
+left(s) = sum(map(range(N0), i => life(i) > s ? 1 : 0))
+
+tex("\textbf{Radioactive decay}", (14, 138), {size: 15, anchor: "w"})
+tex("N = N_0 e^{-\lambda t}, \qquad \lambda = \frac{\ln 2}{T_{1/2}} = " + fmt(lam, 3) + "\,\mathrm{s^{-1}}", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+for i in 0..N0 {
+  alive = life(i) > t
+  dot((18 + (i % 20) * 4.2, 30 + floor(i / 20) * 4.2), {r: 1.3, color: alive ? "#d64545" : "#c9ced6"})
+}
+n = left(t)
+tex("N = " + str(n) + " \text{ of } 400", (58, 22), {size: 9})
+
+G = frame2d((118, 28), (70, 84), (0, 20), (0, 420), {xlabel: "t\ (\mathrm{s})", ylabel: "N", labelSize: 6.5})
+fplot(G, s => N0 * exp(-lam * s), {color: "#1f6fd1"})
+line(map(linspace(0, t, max(2, floor(t * 4) + 2)), s => G.map((s, left(s)))), {color: "#d64545", width: 0.35})
+for k in 1..5 { if k * th <= 20 {
+  line(G.map((k * th, 0)), G.map((k * th, N0 / 2^k)), {dash: 0.6, width: 0.2, color: "#888"})
+  tex(str(N0 / 2^k), G.map((k * th, N0 / 2^k)) + (1, 2.5), {size: 6.5, anchor: "w", color: "#666"}) } }
+tex("\text{blue: } N_0e^{-\lambda t} \quad \text{red: counted}", (153, 18), {size: 7.5, color: "#666"})

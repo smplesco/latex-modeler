@@ -1,0 +1,31 @@
+// Electric fields and potential — field lines run from + to −, equipotentials cross them at right angles; the 3D surface is V.
+page("A5 landscape", "paper")
+
+q1 = slider("q1", 1, -2, 2, {label: "q_1\ (\mathrm{nC})", step: 0.1})
+q2 = slider("q2", -1, -2, 2, {label: "q_2\ (\mathrm{nC})", step: 0.1})
+ke = 8.99
+// positions in metres; with q in nC, V comes out in volts
+r1(x, y) = sqrt((x + 1)^2 + y^2) + 0.02
+r2(x, y) = sqrt((x - 1)^2 + y^2) + 0.02
+E(x, y) = q1 * ke * (x + 1, y) / r1(x, y)^3 + q2 * ke * (x - 1, y) / r2(x, y)^3
+V(x, y) = ke * (q1 / r1(x, y) + q2 / r2(x, y))
+
+tex("\textbf{Electric field and potential}", (14, 138), {size: 15, anchor: "w"})
+tex("\vec E = \sum \frac{kq_i}{r_i^2}\hat r_i, \qquad V = \sum \frac{kq_i}{r_i}, \qquad \vec E = -\nabla V", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+F = frame2d((14, 18), (100, 100), (-2.6, 2.6), (-2.6, 2.6), {equal: true, labelSize: 6.5, xlabel: "x\ (\mathrm{m})", ylabel: "y\ (\mathrm{m})"})
+if abs(q1) + abs(q2) > 0.01 {
+  streamlines(F, E, {n: 10, color: "#2b6cb0"})
+  for lv in [-40, -20, -10, -5, 5, 10, 20, 40] { cplot(F, V, {level: lv, color: lv > 0 ? "#e07b7b" : "#7ba7e0", width: 0.25, dash: 0.6}) }
+}
+for c in [[-1, q1], [1, q2]] {
+  if abs(c[1]) > 0.01 {
+    dot(F.map((c[0], 0)), {r: 1.6 + 0.6 * abs(c[1]), color: c[1] > 0 ? "#d64545" : "#2b6cb0"})
+    tex(c[1] > 0 ? "+" : "-", F.map((c[0], 0)), {size: 9, color: "#fff"})
+  }
+}
+tex("\text{solid: field lines \quad dashed: equipotentials}", (64, 12), {size: 7, color: "#666"})
+
+B = frame3d((160, 66), 62, (-2.6, 2.6), (-2.6, 2.6), (-60, 60), {labels: ["x", "y", "V"], ticks: false})
+splot(B, (x, y) => clamp(V(x, y), -60, 60), {n: 70, colormap: "magma", floor: true})
+tex("\text{a + charge is a hill of } V \text{, a} - \text{ charge a pit}", (160, 22), {size: 7.5, color: "#666"})

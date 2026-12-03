@@ -1,0 +1,30 @@
+// Black-body radiation — hotter objects glow brighter and bluer: the peak moves (Wien) and the total grows as T⁴ (Stefan–Boltzmann).
+page("A5 landscape", "paper")
+
+T = slider("T", 5800, 2500, 9000, {label: "T\ (\mathrm{K})", step: 10})
+sigma = 5.67e-8
+b = 2.898e-3
+lp = b / T * 1e9
+B(l, Tk) = 1 / (l^5 * (exp(1.4388e7 / (l * Tk)) - 1))      // λ in nm, arbitrary units
+Bmax = B(b / 6000 * 1e9, 6000)          // the 6000 K peak is 1
+top = max(1.1, 1.1 * B(lp, T) / Bmax)
+
+tex("\textbf{Black-body radiation}", (14, 138), {size: 15, anchor: "w"})
+tex("\lambda_{\max} T = b = 2.90 \times 10^{-3}\,\mathrm{m\,K}, \qquad \frac{P}{A} = \sigma T^4", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+F = frame2d((22, 24), (124, 90), (0, 2500), (0, top), {xlabel: "\lambda\ (\mathrm{nm})", ylabel: "\text{intensity}", labelSize: 7, ticks: false})
+for k in 0..32 { lam = 380 + k * 10
+  region(F, (x, y) => x >= lam && x < lam + 10.5, {fill: hsl(clamp(270 - (lam - 380) * 0.73, 0, 270), 85, 60), opacity: 0.22}) }
+for Tk in [3000, 4000, 5000, 6000, 7000, 8000, 9000] { fplot(F, l => B(l, Tk) / Bmax, {from: 50, color: "#d6dbe2", width: 0.25}) }
+fplot(F, l => B(l, T) / Bmax, {from: 50, color: "#d64545", n: 1200})
+line(F.map((lp, 0)), F.map((lp, B(lp, T) / Bmax)), {dash: 0.7, width: 0.25})
+tex("\lambda_{\max} = " + fmt(lp, 0) + "\,\mathrm{nm}", F.map((lp, B(lp, T) / Bmax)) + (2, 3), {size: 8, anchor: "w"})
+tex("\text{visible}", F.map((540, top * 0.95)), {size: 7, color: "#666"})
+
+// what colour it glows, and how much it radiates
+// roughly the colour it glows: red, orange, white, then blue-white
+glow = T < 6300 ? hsl(clamp((T - 2000) / 90, 0, 48), 100, clamp(42 + (T - 2500) / 85, 42, 88)) : hsl(215, clamp((T - 6300) / 40, 0, 75), clamp(88 - (T - 6300) / 200, 76, 88))
+circle((172, 88), 14, {fill: glow, stroke: "#333"})
+tex("\frac{P}{A} = " + sci(sigma * T^4, 3) + "\,\mathrm{W/m^2}", (172, 62), {size: 9})
+tex("\text{double } T \Rightarrow 16 \times \text{ the power}", (172, 54), {size: 7.5, color: "#666"})
+tex("\text{the Sun: } 5800\,\mathrm{K}", (172, 40), {size: 7.5, color: "#666"})

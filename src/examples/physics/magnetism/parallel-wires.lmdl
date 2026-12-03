@@ -1,0 +1,41 @@
+// Currents and magnetic fields — a current is circled by its field; two parallel currents attract if they flow the same way and repel if not.
+page("A5 landscape", "paper")
+duration(6)
+
+I1 = slider("I1", 8, 1, 20, {label: "I_1\ (\mathrm{A})", step: 0.1})
+I2 = slider("I2", 5, -20, 20, {label: "I_2\ (\mathrm{A})", step: 0.1})
+d = slider("d", 4, 1, 8, {label: "d\ (\mathrm{cm})", step: 0.1})
+mu0 = 4 * pi * 1e-7
+FL = mu0 * I1 * I2 / (2 * pi * d / 100)     // N per metre
+
+tex("\textbf{Currents and magnetic fields}", (14, 138), {size: 15, anchor: "w"})
+tex("B = \frac{\mu_0 I}{2\pi r}, \qquad \frac{F}{L} = \frac{\mu_0 I_1 I_2}{2\pi d} = " + sci(FL, 3) + "\,\mathrm{N/m}", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+W = frame3d((66, 64), 96, (-6, 6), (-6, 6), (0, 10), {style: "none", zscale: 0.9})
+a1 = -d / 2
+a2 = d / 2
+line(W.map((a1, 0, 0)), W.map((a1, 0, 10)), {width: 0.8, color: "#555"})
+line(W.map((a2, 0, 0)), W.map((a2, 0, 10)), {width: 0.8, color: "#555"})
+// current dots: speed and direction follow the current
+for k in 0..8 {
+  dot(W.map((a1, 0, (k * 1.25 + 0.15 * I1 * t) % 10)), {r: 0.6, color: "#e08a1e"})
+  dot(W.map((a2, 0, ((k * 1.25 + 0.15 * I2 * t) % 10 + 10) % 10)), {r: 0.6, color: "#e08a1e"})
+}
+// field circles round wire 1 (right-hand grip): anticlockwise seen from above
+for z in [2.5, 6.5] { for rr in [0.8, 1.6, 2.4] {
+  pplot(W, s => (a1 + rr * cos(s), rr * sin(s), z), (0, 2 * pi), {color: "#2b6cb0", width: 0.25, n: 90})
+  arrow(W.map((a1 + rr, -0.3, z)), W.map((a1 + rr, 0.3, z)), {color: "#2b6cb0", width: 0.25})
+} }
+// the forces on each wire
+dir = sign(I1 * I2)
+sz = clamp(abs(FL) * 2500, 0.8, 3.5)
+arrow(W.map((a1, 0, 5)), W.map((a1 + dir * sz, 0, 5)), {color: "#d64545", width: 0.5})
+arrow(W.map((a2, 0, 5)), W.map((a2 - dir * sz, 0, 5)), {color: "#d64545", width: 0.5})
+tex("I_1", W.map((a1, 0, 10.8)), {size: 9})
+tex("I_2", W.map((a2, 0, 10.8)), {size: 9})
+tex(dir > 0 ? "\text{same direction: they attract}" : "\text{opposite directions: they repel}", (66, 14), {size: 8, color: "#d64545"})
+
+G = frame2d((132, 34), (56, 70), (0, 10), (0, 400), {xlabel: "r\ (\mathrm{cm})", ylabel: "B\ (\mu\mathrm{T})", labelSize: 6.5})
+fplot(G, rr => mu0 * I1 / (2 * pi * rr / 100) * 1e6, {from: 0.2, color: "#2b6cb0"})
+dot(G.map((d, mu0 * I1 / (2 * pi * d / 100) * 1e6)), {r: 1, color: "#d64545"})
+tex("\text{field of wire 1 at wire 2: } " + fmt(mu0 * I1 / (2 * pi * d / 100) * 1e6, 1) + "\,\mu\mathrm{T}", (160, 24), {size: 7.5})

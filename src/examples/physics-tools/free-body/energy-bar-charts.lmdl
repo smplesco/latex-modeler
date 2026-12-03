@@ -1,0 +1,54 @@
+// Energy bar charts — a block slides down a ramp and across the floor: the bars show where the energy is at the start and right now.
+page("A5 landscape", "paper")
+duration(8)
+
+h = slider("h", 3, 1, 4, {label: "h\ (\mathrm{m})", step: 0.1})
+mu = slider("mu", 0.15, 0, 0.4, {label: "\mu \text{ (friction)}", step: 0.01})
+m = 2
+g = 9.81
+c30 = cos(rad(30))
+L = 2 * h                                       // length of the 30° ramp
+a1 = g * (0.5 - mu * c30)
+moves = a1 > 0
+t1 = moves ? sqrt(2 * L / a1) : 1e9
+v1 = moves ? a1 * t1 : 0
+a2 = mu * g
+flat = 10.5                                     // metres of floor
+stop = a2 > 0 ? min(v1^2 / (2 * a2), flat) : flat
+tstop = a2 > 0 ? (v1 - sqrt(max(0, v1^2 - 2 * a2 * stop))) / a2 : stop / max(v1, 1e-9)
+
+// where it is now: distance s down the ramp, then x across the floor
+sr = moves ? (t < t1 ? a1 * t^2 / 2 : L) : 0
+tt = min(max(0, t - t1), tstop)
+x = moves && t >= t1 ? v1 * tt - a2 * tt^2 / 2 : 0
+v = !moves ? 0 : t < t1 ? a1 * t : v1 - a2 * tt
+y = h - sr / 2
+K = m * v^2 / 2
+U = m * g * y
+Eth = mu * m * g * c30 * sr + mu * m * g * x
+E0 = m * g * h
+
+tex("\textbf{Energy bar charts}", (14, 138), {size: 15, anchor: "w"})
+tex("K_i + U_i = K + U + \Delta E_{\text{th}}, \qquad \Delta E_{\text{th}} = \mu F_N d", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+// the track: 1 m = 10 mm
+k = 10
+x0 = 16
+base = 74
+rx = x0 + h / tan(rad(30)) * k
+poly([(x0, base), (x0, base + h * k), (rx, base)], {fill: "#e6e9ee", stroke: "#8a929c"})
+line((rx, base), (196, base), {width: 0.4})
+P = t < t1 || !moves ? (x0 + sr * c30 * k, base + y * k) : (rx + x * k, base)
+ang = t < t1 && moves ? rad(-30) : 0
+blk = [(-3, 0), (3, 0), (3, 5), (-3, 5)]
+poly(map(blk, q => P + (q.x * cos(ang) - q.y * sin(ang), q.x * sin(ang) + q.y * cos(ang))), {fill: "#2b6cb0", stroke: "#1d4f86"})
+tex("h", (x0 - 3, base + h * k / 2), {size: 9})
+tex(!moves ? "\text{too much friction: it never starts}" : v < 0.01 && t > t1 ? "\text{stopped: all the energy is now thermal}" : "", (105, 64), {size: 8, color: "#d64545"})
+
+// the bars: at the start, and now
+energybars((24, 14), [{name: "K", value: 0, color: "#1f6fd1"}, {name: "U_g", value: E0, color: "#2e9e5b"}, {name: "E_{\text{th}}", value: 0, color: "#d64545"}], {size: (40, 40), max: E0 * 1.12, unit: "J", digits: 0, title: "\text{start}"})
+energybars((96, 14), [{name: "K", value: K, color: "#1f6fd1"}, {name: "U_g", value: U, color: "#2e9e5b"}, {name: "E_{\text{th}}", value: Eth, color: "#d64545"}], {size: (40, 40), max: E0 * 1.12, unit: "J", digits: 0, title: "\text{now}"})
+tex("=", (78, 34), {size: 16})
+tex("K + U_g + E_{\text{th}} = " + fmt(K + U + Eth, 0) + "\,\mathrm{J}", (148, 44), {size: 9, anchor: "w"})
+tex("\text{always } " + fmt(E0, 0) + "\,\mathrm{J} = mgh", (148, 36), {size: 8, anchor: "w", color: "#666"})
+tex("m = 2\,\mathrm{kg}, \ 30^\circ \text{ ramp}", (148, 26), {size: 7.5, anchor: "w", color: "#666"})

@@ -1,0 +1,36 @@
+// Refraction and total internal reflection — light leaving water bends away from the normal; past the critical angle none gets out.
+page("A5 landscape", "paper")
+
+n1 = slider("n1", 1.33, 1.05, 2.42, {label: "n_{\text{water}}", step: 0.01})
+n2 = 1
+tc = asin(n2 / n1)
+
+tex("\textbf{Refraction and total internal reflection}", (14, 138), {size: 15, anchor: "w"})
+tex("n_1\sin\theta_1 = n_2\sin\theta_2, \qquad \sin\theta_c = \frac{n_2}{n_1} \Rightarrow \theta_c = " + fmt(deg(tc), 1) + "^\circ", (14, 127), {size: 9.5, anchor: "w", color: "#555"})
+
+ys = 80                      // the surface
+rect((14, 14), (182, ys - 14), {fill: "#7fb3e6", opacity: min(0.6, 0.15 + 0.3 * (n1 - 1))})
+line((14, ys), (196, ys), {width: 0.4})
+S = (105, 26)
+dot(S, {r: 1.4, color: "#e08a1e"})
+for i in 0..17 {
+  th = rad(-80 + i * 10)
+  H = S + ((ys - S.y) * tan(th), ys - S.y)
+  if abs(H.x - 105) < 88 {
+    s2 = n1 * sin(th) / n2
+    if abs(s2) < 1 {
+      t2 = asin(s2)
+      line(S, H, {width: 0.3, color: "#e08a1e"})
+      line(H, H + 40 * (sin(t2), cos(t2)), {width: 0.3, color: "#e08a1e"})
+    } else {
+      line(S, H, {width: 0.3, color: "#d64545"})
+      line(H, H + 34 * (sin(th), -cos(th)), {width: 0.3, color: "#d64545", dash: 0.6})
+    }
+  }
+}
+line(S, S + (ys - S.y) * (tan(tc), 1), {width: 0.5, color: "#2e9e5b"})
+tex("\theta_c", S + (5, 9), {size: 8.5, color: "#2e9e5b", anchor: "w"})
+line((105, 14), (105, 124), {dash: 0.7, width: 0.15, color: "#555"})
+tex("\text{air}", (20, 118), {size: 8, anchor: "w"})
+tex("\text{water}", (20, 20), {size: 8, anchor: "w"})
+tex("\text{orange: gets out (bent away from the normal) \quad red: reflected back}", (196, 120), {size: 7, anchor: "e", color: "#666"})

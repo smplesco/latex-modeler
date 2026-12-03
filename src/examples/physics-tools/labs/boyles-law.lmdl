@@ -1,0 +1,51 @@
+// Lab: Boyle's law — squeeze the air in a syringe and read the pressure gauge; P against 1/V is a straight line through the origin.
+page("A4", "paper")
+
+T = slider("T", 293, 260, 360, {label: "T\ (\mathrm{K})", step: 1})
+nmol = slider("n", 1.2, 0.5, 2, {label: "n\ (\mathrm{mmol})", step: 0.01})
+seed = slider("seed", 1, 1, 30, {label: "\text{run the experiment again}", step: 1})
+R = 8.314
+Vs = [10, 12.5, 15, 17.5, 20, 22.5, 25, 27.5, 30]     // mL
+P(V) = nmol * 1e-3 * R * T / (V * 1e-6) / 1000         // kPa
+raw = measure(P, Vs, {dy: 3, dx: 0.25, noise: 0.8, seed: seed})
+data = map(raw, p => (1 / p.x, p.y, p[2] / p.x^2, p[3]))
+
+tex("\textbf{Lab: Boyle's law}", (105, 281), {size: 19})
+tex("PV = nRT \;\Rightarrow\; P = nRT \cdot \frac{1}{V} \quad \text{at constant } T", (105, 268), {size: 12})
+line((20, 260), (190, 260), {width: 0.3})
+
+table((20, 252), map(raw, p => [fmt(p.x, 1), fmt(p.y, 0), fmt(1000 / p.x, 1)]), {head: ["V\ (\mathrm{mL})", "P\ (\mathrm{kPa})", "1/V\ (\mathrm{L^{-1}})"], w: [20, 20, 24], h: 5.4, size: 8})
+tex("\Delta V = \pm 0.25\,\mathrm{mL}, \ \Delta P = \pm 3\,\mathrm{kPa}", (20, 196), {size: 7.5, anchor: "w", color: "#666"})
+
+A = frame2d((106, 210), (84, 40), (0, 32), (0, 450), {xlabel: "V\ (\mathrm{mL})", ylabel: "P\ (\mathrm{kPa})", labelSize: 7})
+labplot(A, raw, {fit: false})
+fplot(A, V => P(V), {from: 6, color: "#9aa1aa", dash: 0.7, width: 0.25})
+tex("P \text{ against } V\text{: a curve (a hyperbola)}", (148, 200), {size: 7.5, color: "#666"})
+
+B = frame2d((106, 118), (84, 64), (0, 0.11), (0, 450), {xlabel: "1/V\ (\mathrm{mL^{-1}})", ylabel: "P\ (\mathrm{kPa})", labelSize: 7})
+f = labplot(B, data, {origin: true, mname: "\text{gradient}", unit: "kPa\,mL"})
+nm = f.m * 1e3 * 1e-6 / (R * T) * 1000                 // mmol
+dn = nm * f.dm / f.m
+
+tex("\text{Results}", (20, 182), {size: 11.5, anchor: "w"})
+tex("\text{gradient} = nRT = " + pm(f.m, f.dm, "\mathrm{kPa\,mL}"), (20, 172), {size: 9, anchor: "w"})
+tex("n = \frac{\text{gradient}}{RT} = " + pm(nm, dn, "\mathrm{mmol}"), (20, 161), {size: 10.5, anchor: "w", color: "#1f6fd1"})
+tex("\text{(the page used } " + fmt(nmol, 2) + "\,\mathrm{mmol}\text{)}", (20, 152), {size: 8, anchor: "w", color: "#666"})
+tex("\text{a line through the origin: } P \propto 1/V", (20, 143), {size: 8.5, anchor: "w", color: "#2e9e5b"})
+
+// the syringe and gauge
+Vn = Vs[floor(t * 1.5) % len(Vs)]
+line((24, 118), (84, 118), {width: 0.4})
+line((24, 100), (84, 100), {width: 0.4})
+line((24, 118), (24, 100), {width: 0.8})
+pl = 24 + Vn * 1.9
+rect((pl, 101), (2, 16), {fill: "#555"})
+rect((pl + 2, 107.5), (14, 3), {fill: "#888"})
+for k in 0..7 { line((24 + 5 * 1.9 * k, 118), (24 + 5 * 1.9 * k, 120.5), {width: 0.2}) }
+circle((16, 109), 6, {fill: "#ffffff", stroke: "#333"})
+ga = -pi / 4 - (P(Vn) / 450) * 1.5 * pi
+line((16, 109), (16, 109) + 4.6 * (cos(ga), sin(ga)), {color: "#d64545", width: 0.35})
+tex(fmt(P(Vn), 0) + "\,\mathrm{kPa}", (16, 99), {size: 6.5})
+
+line((20, 36), (190, 36), {width: 0.2, color: "#b8bec6"})
+tex("\begin{array}{l}\text{Push the plunger in slowly so the air stays at room temperature, and wait for the gauge to settle.} \\ \text{A real syringe has a little extra volume in its nozzle: it shows up as a small intercept.}\end{array}", (20, 27), {size: 8, anchor: "w", color: "#555"})

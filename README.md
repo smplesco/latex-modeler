@@ -151,11 +151,34 @@ Type LaTeX in the box at the top of the viewer and press **Enter** (or pick one 
 | `x^3 - 2x = 1` | the equation solved graphically |
 | `F = G\frac{m_1 m_2}{r^2}` | any formula: the other letters become editable parameters |
 
+**Physics laws.** Type a physics law, such as `T = 2\pi\sqrt{L/g}`, `PV = nRT`, `F = qvB` or `v^2 = u^2 + 2a\Delta x`, in any arrangement and with the usual symbols (`KE`, `\Delta x`, `\Sigma F`, `f'`), and you get a worksheet page instead of a graph: a slider for each quantity, an animated scene, a graph, a free-body diagram where forces are involved, the law solved for every quantity, the current numbers, and a lab that simulates readings with uncertainties and finds the constant from a best-fit line. 46 laws are known, from kinematics to relativity; anything else falls back to an ordinary formula page. **Physics tools → Type a law** on the start screen lists them.
+
 You can add a domain after a comma: `y = \sin x, \; x \in [0, 4\pi]` or `z = x^2 - y^2, \; -1 \le x \le 1`.
 The parser also accepts implicit multiplication (`2\pi r`, `xy`), `\sin^2 x`, `\sqrt[3]{x}`, `|x|`, `\lfloor x \rfloor`, `\binom{n}{k}`, `n!`, `\pm`, `cases`, matrices, finite `\sum` / `\prod`, `30^\circ`, and Unicode (π, θ, ², ≤).
 Calculus: definite and improper integrals (shaded area, animated Riemann sums, exact value when it recognises one, like √π or π²/6), accumulation functions `F(x) = \int_0^x f(t)\,dt` and indefinite integrals, limits (two-sided, one-sided `0^+`, at infinity, sequences), and infinite series (partial sums, convergence verdict, ratio test) including power series in x (partial-sum curves and radius of convergence).
 
 Not supported yet: double integrals, partial-derivative notation as input, complex numbers, higher-order ODEs.
+
+### The start screen
+
+The start screen opens with an equation box and, the first time, a **two-minute guided tour** (the **▶ Tour** button runs it again): it models an equation, points out the 3D view, the code and the timeline, models a physics law and its sliders, and ends at Export. Below it the library is in tabs, so nothing needs a long scroll:
+
+* **New page:** templates, and a blank page in any size, paper and stage.
+* **Maths:** getting started, surfaces, curves and fields, calculus, linear algebra, sliders and decks.
+* **Physics:** one topic at a time, chosen from a list: motion, forces, work and energy, momentum, rotation, oscillations, waves, fluids, thermal physics, circuits, fields, magnetism and induction, relativity, quantum and nuclear (45 pages, covering AP Physics 1 and IB Physics).
+* **Physics tools:** free-body diagrams and energy bar charts, labs (pendulum, Hooke's law, Ohm's law, Boyle's law, free fall from video data, half-life), and every law you can type.
+* **Boards:** chalkboards and whiteboards.
+
+**Search all examples** looks across every tab.
+
+### Physics tools in your own pages
+
+The physics pages are built from a few functions you can use anywhere:
+
+* `fbd(p, forces, opts)` draws a free-body diagram: forces as `{F: (0, -9.8), label: "\vec F_g"}`, one scale for all of them, the net force dashed, and tilted axes with components for slopes (`{axes: theta, components: true}`).
+* `energybars(p, bars, opts)` draws an energy bar chart; `{total: true}` adds the total line.
+* `measure(f, xs, {dy, rel, seed})` simulates readings with uncertainties; `csv(text)` reads your own.
+* `labplot(F, data, opts)` plots points with error bars, the best line and the steepest and shallowest lines through every bar, and returns the gradient and intercept with their uncertainties. `table`, `fit`, `mean`, `stdev`, `pm` and `sci` help with the rest.
 
 ### The viewer
 
@@ -258,10 +281,10 @@ src/
               (built to public/player/player.js by `npm run build:player`; dev and build run it for you)
   editor/     code editor
   platform/   web.ts and tauri.ts: the only code that differs between browser and desktop
-  examples/   example pages, one folder per topic (shown on the start screen)
+  examples/   example pages, one folder per topic (physics/<topic>/ and physics-tools/ too), shown on the start screen
   templates/  starter pages for the New page templates
-  library.ts  reads templates/examples (title from the first comment line)
-  ui/         start screen (home.ts), card pictures (thumbs.ts), recent boards (boards.ts), reference panel
+  library.ts  reads templates/examples (title from the first comment line), folders and their start-screen tabs
+  ui/         start screen (home.ts), guided tour (tour.ts), card pictures (thumbs.ts), recent boards (boards.ts), reference panel
 public/board/ board mode (Screenboard): one self-contained page, its service worker and manifest,
               and its libraries in lib/ (MathJax, jsPDF, JSZip, PDF.js, PeerJS), served at /board/
 figure.html + src/figure.ts  the figure host boards embed: auto-model, draw a page or one figure, orbit, picture
@@ -271,13 +294,15 @@ src/sw-template.js + src/offline.ts  the web app's service worker (vite.config.t
 src/inkfile.ts  how ink is written into and read back out of a .lmdl file
 src/pagefile.ts  page file names: .lmdl, and older .bd files that still open
 src/lang/extras.ts  slider, toggle, slide, notes, ode, odeat, spring, rand
+src/lang/physics.ts  fbd, energybars and the lab tools (measure, labplot, fit, table, csv, …)
+src/model/laws.ts, src/model/lawpage.ts  the physics laws, how a typed law is recognised, and the page written for it
 src/ui/controls.ts, src/ui/present.ts  the slider panel; presenting and the presenter window
 src/live.ts   presenting live (PeerJS / WebRTC)
 src/render/tikz.ts, src/render/pdf.ts, src/import/tikz.ts  TikZ export, PDF export, TikZ / pgfplots import
 src/render/ar.ts  AR (WebXR on Android, Quick Look on iOS)
 src/hand/     handwriting → LaTeX (templates.json is built by scripts/hand-templates.mts)
 src/ui/writepad.ts  the handwriting pad
-tests/run.ts  auto-model corpus, calculus, examples and templates
+tests/run.ts  auto-model corpus, calculus, physics laws, examples and templates (examples with sliders also run at every slider's extremes)
 tests/board-smoke.mjs  board mode in a real browser (`npm run test:board`; first time: `npx playwright install chromium`)
 .github/workflows/  CI, desktop release builds, GitHub Pages
 ```

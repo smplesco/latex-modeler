@@ -1,0 +1,41 @@
+// Spacetime diagram — a frame moving at speed v has tilted axes; events on one of its lines of "now" aren't simultaneous for us, and its clocks run slow.
+page("A5 landscape", "paper")
+duration(8)
+
+be = slider("beta", 0.5, 0, 0.95, {label: "v / c", step: 0.01})
+g = 1 / sqrt(1 - be^2)
+
+tex("\textbf{Spacetime diagram}", (14, 138), {size: 15, anchor: "w"})
+tex("t' = \gamma\left(t - \frac{vx}{c^2}\right), \quad x' = \gamma(x - vt), \quad \gamma = \frac{1}{\sqrt{1 - v^2/c^2}} = " + fmt(g, 3), (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+F = frame2d((16, 12), (100, 100), (-1, 4), (-1, 4), {equal: true, xlabel: "x\ (\mathrm{ly})", ylabel: "ct\ (\mathrm{ly})", labelSize: 7, grid: true})
+// light: the 45° lines, the same for everyone
+line(F.map((0, 0)), F.map((4, 4)), {color: "#e0b020", width: 0.4})
+line(F.map((0, 0)), F.map((-1, 1)), {color: "#e0b020", width: 0.4})
+// the moving frame's grid: lines of constant x' and constant t'
+ev(tp, xp) = g * (xp + be * tp, tp + be * xp)          // (x, ct) of the event (x', ct')
+for k in -2..7 {
+  pplot(F, s => ev(s, k), (-3, 7), {color: "#cdb8ec", width: 0.15, n: 300})
+  pplot(F, s => ev(k, s), (-3, 7), {color: "#cdb8ec", width: 0.15, n: 300})
+}
+arrow(F.map((0, 0)), F.map(ev(4 / g, 0)), {color: "#8a4fd6", width: 0.45})
+arrow(F.map((0, 0)), F.map(ev(0, 4 / g)), {color: "#8a4fd6", width: 0.45})
+tex("ct'", F.map(ev(4 / g, 0)) + (2, 1), {size: 9, color: "#8a4fd6", anchor: "w"})
+tex("x'", F.map(ev(0, 4 / g)) + (1, 2.5), {size: 9, color: "#8a4fd6", anchor: "w"})
+// the moving clock (at x' = 0) ticks every 1 year of its own time
+for k in 1..4 {
+  P = ev(k, 0)
+  if P.y <= 4 { dot(F.map(P), {r: 1, color: "#8a4fd6"})
+    tex(str(k), F.map(P) + (-2.5, 0.5), {size: 7, color: "#8a4fd6", anchor: "e"}) }
+}
+// "now" for us, sweeping up the page
+nowt = 4 * t / 8
+line(F.map((-1, nowt)), F.map((4, nowt)), {color: "#d64545", width: 0.3, dash: 0.8})
+dot(F.map((be * nowt, nowt)), {r: 1.3, color: "#d64545"})
+
+tex("\begin{array}{l}\text{the moving clock ticks once a year (purple dots):} \\ \text{for us they are } \gamma = " + fmt(g, 2) + " \text{ years apart}\end{array}", (126, 104), {size: 8, anchor: "w"})
+tex("\begin{array}{l}\text{its line of \"now\" (the } x' \text{ axis) is tilted:} \\ \text{events at the same time for it} \\ \text{happen at different times for us}\end{array}", (126, 86), {size: 8, anchor: "w"})
+tex("\begin{array}{l}\text{light stays on the yellow } 45^\circ \\ \text{lines in both frames}\end{array}", (126, 70), {size: 8, anchor: "w", color: "#b08a00"})
+G = frame2d((130, 22), (56, 36), (0, 1), (1, 5), {xlabel: "v/c", ylabel: "\gamma", labelSize: 6.5})
+fplot(G, b => 1 / sqrt(1 - b^2), {to: 0.98, color: "#8a4fd6"})
+dot(G.map((be, g)), {r: 1, color: "#d64545"})

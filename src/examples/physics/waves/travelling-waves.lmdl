@@ -1,0 +1,35 @@
+// Transverse and longitudinal waves — the wave travels along, but each particle only moves back and forth around its own place.
+page("A5 landscape", "paper")
+duration(8)
+
+f = slider("f", 0.5, 0.1, 1.5, {label: "f\ (\mathrm{Hz})", step: 0.01})
+lam = slider("lambda", 1.5, 0.5, 3, {label: "\lambda\ (\mathrm{m})", step: 0.01})
+A = 0.25
+Lw = 4
+k = 170 / Lw
+u(x) = A * sin(2 * pi * (x / lam - f * t))
+
+tex("\textbf{Transverse and longitudinal waves}", (14, 138), {size: 15, anchor: "w"})
+tex("v = f\lambda = " + fmt(f * lam, 2) + "\,\mathrm{m/s}", (196, 138), {size: 10, anchor: "e"})
+
+// transverse: particles move up and down, the wave moves along
+tex("\text{transverse: the particles move at right angles to the wave}", (14, 124), {size: 8.5, anchor: "w", color: "#555"})
+y0 = 104
+line((18, y0), (192, y0), {dash: 0.6, width: 0.15, color: "#ccc"})
+curve(x => (20 + k * x, y0 + k * u(x)), 0, Lw, {n: 300, width: 0.3, color: "#9ab8d8"})
+for i in 0..41 {
+  x = i * Lw / 40
+  dot((20 + k * x, y0 + k * u(x)), {r: i == 12 ? 1.5 : 0.9, color: i == 12 ? "#d64545" : "#2b6cb0"})
+}
+xc = (f * t * lam) % lam + 0.25 * lam
+arrow((20 + k * 0.25 * lam, y0 - 16), (20 + k * 1.25 * lam, y0 - 16), {both: true, width: 0.2})
+tex("\lambda", (20 + k * 0.75 * lam, y0 - 19.5), {size: 9})
+
+// longitudinal: particles move along the wave, making compressions and rarefactions
+tex("\text{longitudinal (sound): the particles move along the wave}", (14, 68), {size: 8.5, anchor: "w", color: "#555"})
+for i in 0..61 {
+  x = i * Lw / 60
+  X = 20 + k * (x + 0.6 * A * sin(2 * pi * (x / lam - f * t)))
+  line((X, 30), (X, 56), {width: i == 20 ? 0.6 : 0.3, color: i == 20 ? "#d64545" : "#2b6cb0"})
+}
+tex("\text{the red particle stays near its own spot in both}", (105, 18), {size: 8, color: "#666"})

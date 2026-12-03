@@ -1,0 +1,55 @@
+// Motion graphs — a cart with constant acceleration and its position, velocity and acceleration graphs, drawn as it moves.
+page("A5 landscape", "paper")
+duration(6)
+
+v0 = slider("v0", -3, -6, 6, {label: "v_0\ (\mathrm{m/s})", step: 0.1})
+a = slider("a", 1.5, -3, 3, {label: "a\ (\mathrm{m/s^2})", step: 0.05})
+T = 6
+xs(s) = v0 * s + a * s^2 / 2
+vs(s) = v0 + a * s
+
+tex("\textbf{Motion graphs}", (14, 138), {size: 15, anchor: "w"})
+tex("x = v_0 t + \tfrac12 a t^2, \qquad v = v_0 + a t", (14, 129), {size: 9.5, anchor: "w", color: "#555"})
+tex("t = " + fmt(t, 2) + "\,\mathrm{s}", (196, 138), {size: 9, anchor: "e", color: "#666"})
+
+// the cart on a number line
+xsamp = map(linspace(0, T, 60), s => xs(s))
+xa = min(min(xsamp), -1)
+xb = max(max(xsamp), 1)
+px(x) = 22 + 166 * (x - xa) / (xb - xa)
+line((18, 100), (192, 100), {width: 0.4})
+line((px(0), 98.5), (px(0), 101.5), {width: 0.3})
+tex("x = 0", (px(0), 96.5), {size: 7, anchor: "n", color: "#666"})
+X = px(xs(t))
+rect((X - 5, 100.6), (10, 6), {fill: "#2b6cb0", stroke: "#1d4f86"})
+dot((X - 3, 100.6), {r: 1.2, color: "#333"})
+dot((X + 3, 100.6), {r: 1.2, color: "#333"})
+v = vs(t)
+if abs(v) > 0.05 { arrow((X, 111), (X + 3 * v, 111), {color: "#2e9e5b", width: 0.4}) }
+tex("\vec v", (X + 3 * v + (v >= 0 ? 2.5 : -2.5), 111), {size: 8, color: "#2e9e5b"})
+if abs(a) > 0.05 { arrow((X, 116), (X + 6 * a, 116), {color: "#d64545", width: 0.4}) }
+tex("\vec a", (X + 6 * a + (a >= 0 ? 2.5 : -2.5), 116), {size: 8, color: "#d64545"})
+
+// position, velocity and acceleration against time
+xr0 = min(min(xsamp), 0) - 1
+xr1 = max(max(xsamp), 0) + 1
+Fx = frame2d((20, 22), (48, 56), (0, T), (xr0, xr1), {xlabel: "t", ylabel: "x", labelSize: 6.5})
+fplot(Fx, xs, {color: "#c9ced6", width: 0.3})
+fplot(Fx, xs, {to: max(t, 0.001), color: "#2b6cb0"})
+dot(Fx.map((t, xs(t))), {r: 0.9, color: "#d64545"})
+line(Fx.map((t - 0.8, xs(t) - 0.8 * v)), Fx.map((t + 0.8, xs(t) + 0.8 * v)), {color: "#2e9e5b", width: 0.3})
+
+vr0 = min(min(v0, vs(T)), 0) - 1
+vr1 = max(max(v0, vs(T)), 0) + 1
+Fv = frame2d((84, 22), (48, 56), (0, T), (vr0, vr1), {xlabel: "t", ylabel: "v", labelSize: 6.5})
+region(Fv, (x, y) => x <= t && ((y >= 0 && y <= vs(x)) || (y <= 0 && y >= vs(x))), {fill: "#2e9e5b", opacity: 0.22})
+fplot(Fv, vs, {color: "#2e9e5b"})
+dot(Fv.map((t, v)), {r: 0.9, color: "#d64545"})
+
+Fa = frame2d((148, 22), (44, 56), (0, T), (-3.5, 3.5), {xlabel: "t", ylabel: "a", labelSize: 6.5})
+region(Fa, (x, y) => x <= t && ((y >= 0 && y <= a) || (y <= 0 && y >= a)), {fill: "#d64545", opacity: 0.18})
+fplot(Fa, s => a, {color: "#d64545"})
+
+tex("\text{the slope of } x\text{–}t \text{ is } v", (44, 12), {size: 7.5, color: "#555"})
+tex("\text{the area under } v\text{–}t \text{ is the displacement}", (108, 12), {size: 7.5, color: "#555"})
+tex("\text{the area under } a\text{–}t \text{ is } \Delta v", (170, 12), {size: 7.5, color: "#555"})

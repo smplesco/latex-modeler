@@ -11,7 +11,8 @@ import { Editor } from './editor/editor';
 import { MODEL_EXAMPLES } from './model/examples';
 import { EXAMPLES as LIBRARY, byKey, type LibItem } from './library';
 import { PAGES, PAGE_STYLES, STAGES } from './lang/pages';
-import { Home } from './ui/home';
+import { Home, TOUR_DONE } from './ui/home';
+import { Tour } from './ui/tour';
 import { Thumbs } from './ui/thumbs';
 import { Ink, type Stroke } from './render/ink';
 import { ControlPanel } from './ui/controls';
@@ -57,6 +58,7 @@ function loadSession() {
     if (d.example) {
       // older versions kept every example open by name; now examples open only when asked, from their folder
       if (typeof d.src === 'string') d.src = libKeyNow(d.src);         // library files were .bd before they became .lmdl
+      if (typeof d.src === 'string') d.src = byKey(d.src)?.key ?? d.src;  // and some examples have moved into topic folders
       d.src ??= LIBRARY.find(e => pageBase(e.file) === pageBase(d.name))?.key;
       const orig = original(d);
       if (orig === undefined) { d.example = false; d.saved = ''; }      // the example is gone: keep the edits as an unsaved page
@@ -283,9 +285,35 @@ const home = new Home($('app'), {
   importTikz: () => importTikzDialog(),
   openBoard: (q: string, name?: string) => openBoard(q, name),
   write: () => openWritePad({ action: 'Model it', onUse: tex => { mIn.value = tex; modelIt(); } }),
+  tour: () => startTour(),
   quickEquations: ['ripple', 'heart', 'torus', 'helix', 'rotation field', 'logistic ODE', 'Gaussian integral', 'limit: sin x / x', 'Basel series'].map(l => MODEL_EXAMPLES.find(e => e.label === l)!).filter(Boolean),
 });
 home.el.classList.add('show');
+
+// ---- the guided tour (from the start screen's banner or its Tour button)
+let touring: Tour | null = null;
+function startTour() {
+  if (touring) return;
+  const pause = (ms: number) => new Promise(r => setTimeout(r, ms));
+  const RIPPLE = 'z = \\sin\\sqrt{x^2+y^2}', LAW = 'T = 2\\pi\\sqrt{L/g}';
+  const modelAndWait = async (tex: string) => { mIn.value = tex; await modelIt(); await pause(700); };
+  touring = new Tour([
+    { title: 'Welcome to LaTeX Modeler', body: `<p>This tour takes about two minutes. It models an equation, shows you round the page it makes, then does the same for a physics law.</p><p>Use <b>Next</b>, or the <kbd>→</kbd> key. <kbd>Esc</kbd> leaves at any time.</p>`,
+      enter: () => { if (current) showHome(); } },
+    { target: '.heq', title: '1 · Type an equation', body: `<p>Type any LaTeX here, or write it by hand with <b>✎ Write</b>. We've typed a ripple for you:</p><p><code>${RIPPLE}</code></p><p>Press <b>Model it</b> and the modeller turns it into a page.</p>`, next: 'Model it',
+      enter: () => { if (current) showHome(); const eq = home.el.querySelector<HTMLInputElement>('#hEq'); if (eq) eq.value = RIPPLE; home.el.scrollTop = 0; },
+      leave: () => modelAndWait(RIPPLE) },
+    { target: '#viewpane', title: '2 · It is real 3D', body: `<p>Drag on the page to <b>orbit</b>, scroll to <b>zoom</b>, right-drag to <b>pan</b>. The camera button in the bar at the bottom puts the view back.</p><p>Try it now, then press Next.</p>` },
+    { target: '#edpane', title: '3 · Every page is code', body: `<p>The modeller wrote this for you, and it's yours to change: edit a number and the page updates as you type.</p><p>Click anything on the page and the editor jumps to the line that drew it.</p>` },
+    { target: '#modelbar', title: '4 · Physics laws work too', body: `<p>This box is on every page. Type a law and you get a whole worksheet: sliders, a scene, a graph, a free-body diagram, the law solved for every quantity and a lab.</p><p>Let's try the pendulum: <code>${LAW}</code></p>`, next: 'Model the law',
+      leave: () => modelAndWait(LAW) },
+    { target: '.lmc', title: '5 · Drag a slider', body: `<p>Pages can have sliders. Drag <b>L</b> or <b>g</b> and everything follows: the swing, the graph, the numbers and the lab readings.</p><p>Double-click a slider to reset it.</p>` },
+    { target: '#vbar', title: '6 · Play the timeline', body: `<p>Press <b>▶</b> to run the animation, or drag the timeline to scrub through it. The code reads the time as <code>t</code>.</p>` },
+    { target: '#bExport', title: '7 · Share it', body: `<p><b>Export</b> saves a picture, a PDF, a video, or an interactive web page with the sliders still working.</p>` },
+    { target: '.tab.home', title: 'That’s the basics', body: `<p>The start screen (this tab) has a library sorted into <b>Maths</b>, <b>Physics</b> by topic, and <b>Physics tools</b>: free-body diagrams, energy bars, labs and a list of laws to try.</p><p>The <b>Tour</b> button at the top of the start screen runs this again.</p>`, next: 'See the physics',
+      leave: () => { showHome(); home.show('physics'); home.el.querySelector('.ltabs')?.scrollIntoView({ block: 'start' }); } },
+  ], () => { touring = null; try { localStorage.setItem(TOUR_DONE, '1'); } catch { /* private mode */ } home.hideTourBanner(); });
+}
 
 // ------------------------------------------------------------------ modal / toast
 function modal(html: string) { $('mbox').innerHTML = html; $('modal').classList.add('show'); }
@@ -531,7 +559,8 @@ async function modelIt() {
   modelWarnings = r.warnings;
   if (reuse) { reuse.name = `model-${slug}${PAGE_EXT}`; reuse.text = reuse.saved = r.code!; openDoc(reuse.id); }
   else addDoc(`model-${slug}${PAGE_EXT}`, r.code!, undefined, r.code!);
-  followCam = true; $('bCam').classList.add('on');
+  // a physics-law page is a flat sheet of sliders and plots: no camera tour
+  if (r.kind !== 'law') { followCam = true; $('bCam').classList.add('on'); } else { followCam = false; $('bCam').classList.remove('on'); }
   flashStatus(`modelled as: ${r.detected}`);
   setTimeout(() => { modelWarnings = []; }, 0);
 }

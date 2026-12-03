@@ -1,0 +1,41 @@
+// Standing waves — a string fixed at both ends vibrates only in whole numbers of half-wavelengths; pipes do the same with air.
+page("A5 landscape", "paper")
+duration(4)
+
+n = slider("n", 3, 1, 6, {label: "\text{harmonic } n", step: 1})
+v = slider("v", 120, 40, 300, {label: "v\ (\mathrm{m/s})", step: 1})
+L = 1.2
+fn = n * v / (2 * L)
+
+tex("\textbf{Standing waves}", (14, 138), {size: 15, anchor: "w"})
+tex("L = n\frac{\lambda}{2}, \qquad f_n = \frac{nv}{2L} = " + fmt(fn, 0) + "\,\mathrm{Hz} \quad (L = 1.2\,\mathrm{m})", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+// the string, shown slowed right down
+x0 = 22
+W = 160
+y0 = 98
+amp = 12
+ph = cos(2 * pi * t / 2)
+curve(s => (x0 + W * s, y0 + amp * sin(n * pi * s)), 0, 1, {n: 300, dash: 0.6, width: 0.15, color: "#aab4c0"})
+curve(s => (x0 + W * s, y0 - amp * sin(n * pi * s)), 0, 1, {n: 300, dash: 0.6, width: 0.15, color: "#aab4c0"})
+curve(s => (x0 + W * s, y0 + amp * ph * sin(n * pi * s)), 0, 1, {n: 300, width: 0.5, color: "#1f6fd1"})
+rect((x0 - 3, y0 - 14), (3, 28), {fill: "#cfd5dc"})
+rect((x0 + W, y0 - 14), (3, 28), {fill: "#cfd5dc"})
+for j in 0..n + 1 { dot((x0 + W * j / n, y0), {r: 0.9, color: "#d64545"})
+  tex("N", (x0 + W * j / n, y0 - 17), {size: 7, color: "#d64545"}) }
+for j in 0..n { tex("A", (x0 + W * (j + 0.5) / n, y0 + 17), {size: 7, color: "#2e9e5b"}) }
+tex("\text{N: node (never moves) \quad A: antinode (moves most)}", (105, 76), {size: 7.5, color: "#666"})
+
+// pipes: the same idea for sound; a closed end is a node, an open end an antinode
+pipe(yp, closed, m) = {
+  line((x0, yp + 8), (x0 + W, yp + 8), {width: 0.4})
+  line((x0, yp - 8), (x0 + W, yp - 8), {width: 0.4})
+  if closed { line((x0, yp - 8), (x0, yp + 8), {width: 1.2}) }
+  kk = closed ? (2 * m - 1) / 2 : m
+  curve(s => (x0 + W * s, yp + 6 * cos(kk * pi * (closed ? 1 - s : s)) * ph), 0, 1, {n: 300, width: 0.4, color: "#8a4fd6"})
+  curve(s => (x0 + W * s, yp - 6 * cos(kk * pi * (closed ? 1 - s : s)) * ph), 0, 1, {n: 300, width: 0.4, color: "#8a4fd6"})
+}
+pipe(52, 0, n)
+tex("\text{open at both ends: } f = \frac{nv}{2L}", (x0, 63.5), {size: 7.5, anchor: "w"})
+pipe(24, 1, n)
+tex("\text{closed at one end: } f = \frac{(2n - 1)v}{4L} \text{ (odd harmonics only)}", (x0, 35.5), {size: 7.5, anchor: "w"})

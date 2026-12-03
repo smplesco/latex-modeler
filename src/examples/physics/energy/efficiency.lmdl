@@ -1,0 +1,39 @@
+// Efficiency and Sankey diagrams — where the energy put into a motor ends up; each band's width is its energy.
+page("A5 landscape", "paper")
+
+eff = slider("eff", 0.6, 0.05, 0.95, {label: "\text{efficiency}", step: 0.01})
+snd = slider("sound", 0.06, 0, 0.3, {label: "\text{share lost as sound}", step: 0.01})
+Ein = 200
+use = eff * Ein
+sound = min(snd, 1 - eff) * Ein
+heat = Ein - use - sound
+
+tex("\textbf{Efficiency and Sankey diagrams}", (14, 138), {size: 15, anchor: "w"})
+tex("\text{efficiency} = \frac{\text{useful energy out}}{\text{total energy in}} = " + fmt(eff * 100, 0) + "\%", (14, 127), {size: 10, anchor: "w", color: "#555"})
+
+k = 0.34                        // mm of band width per joule
+H = Ein * k
+y0 = 80
+top = y0 + H / 2
+xs = 74                         // where the losses peel off
+// energy in, and the useful energy carried straight on to an arrowhead
+hu = use * k
+poly([(18, top - H), (xs, top - H), (xs, top), (18, top)], {fill: "#e08a1e", opacity: 0.85})
+poly([(xs, top - hu), (150, top - hu), (150, top - hu - 3), (162, top - hu / 2), (150, top + 3), (150, top), (xs, top)], {fill: "#2e9e5b", opacity: 0.85})
+tex("\text{electrical in: } " + str(Ein) + "\,\mathrm{J}", (20, top - H - 4), {size: 8.5, anchor: "w", color: "#a4610f"})
+tex("\text{kinetic (useful): } " + fmt(use, 0) + "\,\mathrm{J}", (164, top - hu / 2), {size: 8.5, anchor: "w", color: "#2e9e5b"})
+
+// the losses turn downwards around a common centre, so the bands never cross
+C = (xs, top - H - 6)
+lossband(R, w, col) = {
+  outer = map(linspace(pi / 2, 0, 24), a => C + (R + w / 2) * (cos(a), sin(a)))
+  inner = map(linspace(0, pi / 2, 24), a => C + (R - w / 2) * (cos(a), sin(a)))
+  poly(outer + [C + (R + w / 2, -10), C + (R, -16), C + (R - w / 2, -10)] + inner, {fill: col, opacity: 0.8})
+}
+hh = heat * k
+hs = sound * k
+if hh > 0.05 { lossband(6 + hs + hh / 2, hh, "#d64545")
+  tex("\text{heat: } " + fmt(heat, 0) + "\,\mathrm{J}", C + (6 + hs + hh + 2, -12), {size: 8.5, anchor: "w", color: "#d64545"}) }
+if hs > 0.05 { lossband(6 + hs / 2, hs, "#8a4fd6")
+  tex("\text{sound: } " + fmt(sound, 0) + "\,\mathrm{J}", C + (2, -20), {size: 8, anchor: "e", color: "#8a4fd6"}) }
+tex("\text{energy is never lost, only spread out: the band widths always add up to the input}", (105, 10), {size: 8, color: "#666"})

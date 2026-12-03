@@ -1,0 +1,36 @@
+// Resonance — shake the support of a mass on a spring near its natural frequency and the swing grows; damping keeps it finite.
+page("A5 landscape", "paper")
+duration(20)
+
+fd = slider("fd", 0.9, 0.2, 2, {label: "f_{\text{drive}}\ (\mathrm{Hz})", step: 0.01})
+z = slider("zeta", 0.08, 0.02, 0.5, {label: "\text{damping } \zeta", step: 0.01})
+f0 = 1
+w0 = 2 * pi * f0
+wd = 2 * pi * fd
+amp(r, zz) = 1 / sqrt((1 - r^2)^2 + (2 * zz * r)^2)    // in units of the support's swing
+
+tex("\textbf{Resonance}", (14, 138), {size: 15, anchor: "w"})
+tex("\ddot x + 2\zeta\omega_0\dot x + \omega_0^2 x = \omega_0^2\, y_{\text{support}}(t), \qquad f_0 = 1\,\mathrm{Hz}", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+// motion from rest: the swing builds up, then settles
+ys(s) = 0.1 * sin(wd * s)
+f(s, y) = (y.y, -w0^2 * (y.x - ys(s)) - 2 * z * w0 * y.y)
+st = odeat(f, (0, 0), t, {dt: 0.005})
+top = 118 + 30 * ys(t)
+rect((20, top), (24, 3), {fill: "#555"})
+X = 84 + 30 * st.x
+spring((32, top), (32, min(X + 7, top - 2)), {coils: 10, r: 3, width: 0.3})
+rect((25, X - 7), (14, 14), {fill: "#2b6cb0", stroke: "#1d4f86"})
+line((16, 84), (48, 84), {dash: 0.6, width: 0.15, color: "#aaa"})
+tex("\text{shaken}", (50, top + 1.5), {size: 7, anchor: "w", color: "#666"})
+
+// the response curve, and the motion so far
+R = frame2d((70, 74), (118, 40), (0, 2), (0, 13), {xlabel: "f_{\text{drive}}/f_0", ylabel: "\text{amplitude}", labelSize: 6.5})
+for zz in [0.05, 0.1, 0.2, 0.4] { fplot(R, r => amp(r, zz), {color: "#d3d8df", width: 0.25}) }
+fplot(R, r => amp(r, z), {color: "#1f6fd1"})
+dot(R.map((fd / f0, min(amp(fd / f0, z), 13))), {r: 1, color: "#d64545"})
+tex("\text{gain} = " + fmt(amp(fd / f0, z), 1) + "\times", R.map((fd / f0, min(amp(fd / f0, z), 13))) + (2, 2), {size: 8, anchor: "w", color: "#d64545"})
+trace = ode(f, (0, 0), 20, {n: 2000})
+X2 = frame2d((70, 20), (118, 36), (0, 20), (-1.4, 1.4), {xlabel: "t\ (\mathrm{s})", ylabel: "x", labelSize: 6.5, ticks: false})
+sofar = filter(trace, (y, i) => i * 0.01 <= t)
+if len(sofar) > 1 { line(map(sofar, (y, i) => X2.map((i * 0.01, clamp(y.x, -1.4, 1.4)))), {color: "#2b6cb0", width: 0.3}) }

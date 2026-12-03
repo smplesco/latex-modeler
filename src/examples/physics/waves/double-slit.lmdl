@@ -1,0 +1,33 @@
+// Double-slit interference — two slits make evenly spaced bright fringes; the width of each slit sets the envelope.
+page("A5 landscape", "paper")
+
+lam = slider("lambda", 550, 400, 700, {label: "\lambda\ (\mathrm{nm})", step: 1})
+d = slider("d", 100, 20, 250, {label: "d\ (\mu\mathrm{m})", step: 1})
+a = slider("a", 20, 4, 60, {label: "\text{slit width } a\ (\mu\mathrm{m})", step: 0.5})
+D = 1                                         // slits to screen (m)
+
+tex("\textbf{Double-slit interference}", (14, 138), {size: 15, anchor: "w"})
+tex("I = I_0\cos^2\!\left(\frac{\pi d y}{\lambda D}\right)\,\mathrm{sinc}^2\!\left(\frac{\pi a y}{\lambda D}\right), \qquad s = \frac{\lambda D}{d} = " + fmt(lam * 1e-9 * D / (d * 1e-6) * 1000, 2) + "\,\mathrm{mm}", (14, 127), {size: 9.5, anchor: "w", color: "#555"})
+
+col = hsl(clamp(270 - (lam - 380) * 0.73, 0, 270), 90, 50)
+Iy(y) = {
+  ph = pi * y * 1e-3 / (lam * 1e-9 * D)
+  sc = a * 1e-6 * ph
+  cos(d * 1e-6 * ph)^2 * (abs(sc) < 1e-9 ? 1 : (sin(sc) / sc)^2)
+}
+env(y) = { sc = a * 1e-6 * pi * y * 1e-3 / (lam * 1e-9 * D)
+  abs(sc) < 1e-9 ? 1 : (sin(sc) / sc)^2 }
+
+// what you see on the screen
+for i in 0..240 {
+  y = -40 + 80 * i / 240
+  rect((22 + 160 * i / 240, 92), (160 / 240 + 0.05, 16), {fill: col, opacity: Iy(y)})
+}
+rect((22, 92), (160, 16), {stroke: "#333", width: 0.2})
+tex("\text{the screen, } 1\,\mathrm{m} \text{ away}", (102, 112), {size: 7.5, color: "#666"})
+
+// intensity across the screen
+F = frame2d((22, 22), (160, 60), (-40, 40), (0, 1.1), {xlabel: "y\ (\mathrm{mm})", ylabel: "I/I_0", labelSize: 7})
+fplot(F, env, {color: "#9aa1aa", dash: 0.8, width: 0.25, n: 1500})
+fplot(F, Iy, {color: col, n: 2500})
+tex("\text{single-slit envelope}", F.map((22, min(1.02, env(22) + 0.08))), {size: 7, color: "#888", anchor: "w"})

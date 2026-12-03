@@ -1,0 +1,43 @@
+// Heating curve — ice at −20 °C heated steadily: the temperature stops rising while it melts and while it boils.
+page("A5 landscape", "paper")
+duration(12)
+
+m = slider("m", 1, 0.2, 2, {label: "m\ (\mathrm{kg})", step: 0.05})
+ci = 2.1
+cw = 4.186
+cs = 2.01
+Lf = 334
+Lv = 2260
+// energies (kJ) at the ends of each stage
+Q1 = m * ci * 20
+Q2 = Q1 + m * Lf
+Q3 = Q2 + m * cw * 100
+Q4 = Q3 + m * Lv
+Q5 = Q4 + m * cs * 20
+Tq(q) = q < Q1 ? -20 + q / (m * ci) : q < Q2 ? 0 : q < Q3 ? (q - Q2) / (m * cw) : q < Q4 ? 100 : 100 + (q - Q4) / (m * cs)
+q = Q5 * min(1, t / 11)
+Tn = Tq(q)
+
+tex("\textbf{Heating curve of water}", (14, 138), {size: 15, anchor: "w"})
+tex("Q = mc\Delta T \text{ (warming)}, \qquad Q = mL \text{ (melting, boiling)}", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+F = frame2d((22, 24), (120, 88), (0, Q5 * 1.03), (-30, 130), {xlabel: "Q\ (\mathrm{kJ})", ylabel: "T\ (^\circ\mathrm{C})", labelSize: 7, edge: true})
+fplot(F, Tq, {color: "#c9ced6", width: 0.3, n: 3000})
+fplot(F, Tq, {to: max(q, 1), color: "#d64545", n: 3000})
+dot(F.map((q, Tn)), {r: 1.1, color: "#d64545"})
+tex("\text{melting}", F.map((Q2, 0)) + (2, 3), {size: 7.5, color: "#1f6fd1", anchor: "w"})
+tex("\text{boiling}", F.map(((Q3 + Q4) / 2, 100)) + (0, 3.5), {size: 7.5, color: "#1f6fd1"})
+tex("mL_f = " + fmt(m * Lf, 0) + "\,\mathrm{kJ}", F.map((Q2, 0)) + (2, -3), {size: 7, color: "#666", anchor: "w"})
+tex("mL_v = " + fmt(m * Lv, 0) + "\,\mathrm{kJ}", F.map(((Q3 + Q4) / 2, 100)) + (0, -4), {size: 7, color: "#666"})
+
+// the beaker
+state = q < Q1 ? "\text{ice warming}" : q < Q2 ? "\begin{array}{l}\text{melting: ice and} \\ \text{water at } 0^\circ\mathrm{C}\end{array}" : q < Q3 ? "\text{water warming}" : q < Q4 ? "\text{boiling at } 100^\circ\mathrm{C}" : "\text{steam warming}"
+line((158, 96), (158, 52), (190, 52), (190, 96), {width: 0.5})
+melt = clamp((q - Q1) / (Q2 - Q1), 0, 1)
+boil = clamp((q - Q3) / (Q4 - Q3), 0, 1)
+rect((158, 52), (32, 26 * (1 - boil)), {fill: "#7fb3e6", opacity: 0.25 + 0.3 * melt})
+for k in 0..round(6 * (1 - melt)) { rect((161 + (k % 3) * 9, 55 + floor(k / 3) * 9), (7, 7), {fill: "#e8f3ff", stroke: "#9cc3e8"}) }
+if q > Q3 { for k in 0..8 { dot((162 + 24 * rand(k), 54 + 22 * ((rand(k + 9) + t * 0.3) % 1)), {r: 0.9, color: "#ffffff"}) } }
+for k in 0..6 { line((162 + k * 5, 46), (163.5 + k * 5, 41), {color: "#e08a1e", width: 0.5}) }
+tex(state, (174, 104), {size: 7.5})
+tex(fmt(Tn, 1) + "^\circ\mathrm{C}", (174, 34), {size: 10})

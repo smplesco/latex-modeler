@@ -1,0 +1,39 @@
+// AC generator — a coil turning in a magnetic field: the flux through it rises and falls, and the induced emf follows its rate of change.
+page("A5 landscape", "paper")
+duration(8)
+
+fr = slider("f", 0.5, 0.125, 1, {label: "f\ (\mathrm{rev/s})", step: 0.125})
+N = slider("N", 50, 1, 200, {label: "N\ (\text{turns})", step: 1})
+Bf = 0.2
+A = 0.04 * 0.06
+w = 2 * pi * fr
+ph = w * t
+flux = N * Bf * A * cos(ph)
+emf = N * Bf * A * w * sin(ph)
+peak = N * Bf * A * w
+
+tex("\textbf{AC generator}", (14, 138), {size: 15, anchor: "w"})
+tex("N\Phi = NBA\cos\omega t, \qquad \varepsilon = -N\frac{d\Phi}{dt} = NBA\omega\sin\omega t", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+C = frame3d((58, 64), 90, (-4, 4), (-4, 4), (-3, 3), {style: "none", equal: true})
+for j in 0..5 { for k in 0..3 { arrow(C.map((-4, -3 + 1.5 * j, -2 + 2 * k)), C.map((4, -3 + 1.5 * j, -2 + 2 * k)), {color: "#c4ccd6", width: 0.2}) } }
+tex("\vec B", C.map((4.3, 3, 2)), {size: 9, color: "#7d8a99"})
+// the coil turns about the vertical axis; its normal starts along B
+cn = (cos(ph), sin(ph), 0)
+side = (-sin(ph), cos(ph), 0)
+cnr = [side * 2 + (0, 0, 1.5), side * -2 + (0, 0, 1.5), side * -2 + (0, 0, -1.5), side * 2 + (0, 0, -1.5)]
+poly(map(cnr, p => C.map(p)), {fill: "#e08a1e", opacity: 0.25})
+line(map(cnr + [cnr[0]], p => C.map(p)), {color: "#b0651a", width: 0.6})
+arrow(C.map((0, 0, 0)), C.map(cn * 2.5), {color: "#8a4fd6", width: 0.4})
+tex("\hat n", C.map(cn * 2.9), {size: 8.5, color: "#8a4fd6"})
+line(C.map((0, 0, -3)), C.map((0, 0, 3)), {dash: 0.8, width: 0.2, color: "#888"})
+
+G1 = frame2d((118, 80), (72, 30), (0, 8), (-1.2, 1.2), {xlabel: "t", ylabel: "N\Phi", labelSize: 6.5, ticks: false})
+fplot(G1, s => cos(w * s), {color: "#8a4fd6"})
+dot(G1.map((t, cos(ph))), {r: 0.9, color: "#d64545"})
+G2 = frame2d((118, 34), (72, 30), (0, 8), (-1.2, 1.2), {xlabel: "t", ylabel: "\varepsilon", labelSize: 6.5, ticks: false})
+fplot(G2, s => sin(w * s), {color: "#d64545"})
+dot(G2.map((t, sin(ph))), {r: 0.9, color: "#d64545"})
+tex("\varepsilon_{\text{peak}} = NBA\omega = " + fmt(peak, 3) + "\,\mathrm{V}", (154, 18), {size: 8.5})
+tex("\text{emf is largest when the coil is edge-on: the flux is changing fastest}", (154, 12), {size: 6.5, color: "#666"})
+tex("B = 0.2\,\mathrm{T},\ A = 4 \times 6\,\mathrm{cm}", (58, 16), {size: 7.5, color: "#666"})

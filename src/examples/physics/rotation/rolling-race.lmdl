@@ -1,0 +1,43 @@
+// Rolling race — a hoop, a disc and a ball roll down the same slope; the ones that spin less get to the bottom first.
+page("A5 landscape", "paper")
+duration(3)
+
+ang = slider("angle", 20, 5, 45, {label: "\theta\ (^\circ)", step: 0.5})
+g = 9.81
+th = rad(ang)
+L = 3                                  // length of the slope (m)
+names = ["\text{block (no friction)}", "\text{ball}", "\text{disc}", "\text{hoop}"]
+cs = [0, 2 / 5, 1 / 2, 1]              // I = c m r^2
+cols = ["#8a7f6a", "#d64545", "#1f6fd1", "#2e9e5b"]
+
+tex("\textbf{Rolling race}", (14, 138), {size: 15, anchor: "w"})
+tex("a = \frac{g\sin\theta}{1 + I/(mr^2)}, \qquad mgh = \tfrac12 mv^2 + \tfrac12 I\omega^2", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+// the slope itself
+A = (16, 70)
+poly([A, A + (34 * cos(th), 0), A + 34 * (cos(th), sin(th))], {fill: "#e9edf2", stroke: "#555"})
+arc(A + (34 * cos(th), 0), 7, pi - th, pi, {width: 0.25})
+tex("\theta", A + (34 * cos(th) - 10, 2.5), {size: 8})
+tex("3\,\mathrm{m} \text{ of slope}", A + (17, -5), {size: 7.5, color: "#666"})
+
+// one lane per object: distance along the slope as it rolls (press play to race)
+tt = t
+for i in 0..4 {
+  c = cs[i]
+  a = g * sin(th) / (1 + c)
+  s = min(L, 0.5 * a * tt^2)
+  y = 108 - i * 22
+  x0 = 66
+  line((x0, y - 3), (x0 + 96, y - 3), {width: 0.3, color: "#999"})
+  line((x0 + 96, y - 5), (x0 + 96, y + 5), {width: 0.5})
+  X = x0 + 96 * s / L
+  circle((X, y), 3, {fill: cols[i], stroke: "#333"})
+  spin = c > 0 ? s / 0.1 : 0          // a 10 cm radius
+  if c > 0 { line((X, y), (X, y) + 3 * (sin(spin), cos(spin)), {width: 0.35, color: "#ffffff"}) }
+  tex(names[i], (x0, y + 6), {size: 7.5, anchor: "w", color: cols[i]})
+  tex(fmt(sqrt(2 * L / a), 2) + "\,\mathrm{s}", (x0 + 99, y), {size: 8.5, anchor: "w"})
+  energybars((176, y - 6), [{name: "", value: 1 / (1 + c), color: cols[i]}, {name: "", value: c / (1 + c), color: "#cfd5dc"}], {size: (12, 14), max: 1, values: false})
+}
+tex("\text{finish}", (162, 118), {size: 7.5, color: "#666"})
+tex("\text{moving} \;|\; \text{spinning}", (182, 118), {size: 6.5, color: "#666"})
+tex("\text{the mass and the radius cancel: only the shape decides the order}", (105, 12), {size: 8, color: "#555"})

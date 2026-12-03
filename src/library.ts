@@ -11,10 +11,33 @@ export interface LibItem {
   format: string;
 }
 
-export const FOLDERS: [string, string][] = [
-  ['getting-started', 'Getting started'], ['surfaces', 'Surfaces'], ['curves-and-fields', 'Curves & fields'],
-  ['physics', 'Physics'], ['calculus', 'Calculus'], ['linear-algebra', 'Linear algebra'], ['interactive', 'Sliders & decks'],
+/** a folder of examples, and which part of the start screen it lives in */
+export interface Folder { id: string; label: string; section: 'maths' | 'physics' | 'tools'; blurb: string }
+export const FOLDER_INFO: Folder[] = [
+  { id: 'getting-started', label: 'Getting started', section: 'maths', blurb: 'your first page, a tour of the plots, the unit circle' },
+  { id: 'surfaces', label: 'Surfaces', section: 'maths', blurb: 'z = f(x, y), implicit and parametric surfaces' },
+  { id: 'curves-and-fields', label: 'Curves & fields', section: 'maths', blurb: 'space curves, attractors, vector fields' },
+  { id: 'calculus', label: 'Calculus', section: 'maths', blurb: 'Riemann sums, solids of revolution, Taylor series' },
+  { id: 'linear-algebra', label: 'Linear algebra', section: 'maths', blurb: 'matrices as maps, cross products' },
+  { id: 'interactive', label: 'Sliders & decks', section: 'maths', blurb: 'pages you drag and present' },
+  { id: 'motion', label: 'Motion', section: 'physics', blurb: 'velocity and acceleration, projectiles, relative velocity, drag' },
+  { id: 'forces', label: 'Forces', section: 'physics', blurb: "Newton's laws, friction, slopes, pulleys, circular motion" },
+  { id: 'energy', label: 'Work & energy', section: 'physics', blurb: 'kinetic and potential energy, work, power, efficiency' },
+  { id: 'momentum', label: 'Momentum', section: 'physics', blurb: 'collisions, conservation, impulse' },
+  { id: 'rotation', label: 'Rotation', section: 'physics', blurb: 'torque, moment of inertia, rolling, angular momentum' },
+  { id: 'oscillations', label: 'Oscillations', section: 'physics', blurb: 'simple harmonic motion, springs, pendulums, resonance' },
+  { id: 'waves', label: 'Waves', section: 'physics', blurb: 'travelling and standing waves, interference, Doppler, refraction' },
+  { id: 'fluids', label: 'Fluids', section: 'physics', blurb: 'pressure, buoyancy, flow and Bernoulli' },
+  { id: 'thermal', label: 'Thermal physics', section: 'physics', blurb: 'gases, heat engines, heating curves, radiation' },
+  { id: 'circuits', label: 'Circuits', section: 'physics', blurb: 'current, resistance, series and parallel, internal resistance' },
+  { id: 'fields', label: 'Fields', section: 'physics', blurb: 'electric and gravitational fields, potential, orbits' },
+  { id: 'magnetism', label: 'Magnetism & induction', section: 'physics', blurb: 'magnetic forces, currents, generators' },
+  { id: 'relativity', label: 'Relativity', section: 'physics', blurb: 'spacetime diagrams, time dilation' },
+  { id: 'quantum', label: 'Quantum & nuclear', section: 'physics', blurb: 'photons, energy levels, decay, binding energy' },
+  { id: 'free-body', label: 'Free-body diagrams', section: 'tools', blurb: 'forces and energy bars at a glance' },
+  { id: 'labs', label: 'Labs', section: 'tools', blurb: 'readings with uncertainties, error bars, best and worst lines' },
 ];
+export const FOLDERS: [string, string][] = FOLDER_INFO.map(f => [f.id, f.label]);
 const TEMPLATE_ORDER = ['blank', 'notes', 'chalkboard', 'slides', 'deck', 'blueprint', 'poster', 'worksheet', 'figure'];
 
 /** "A4 · Lined · Desk" from a page("A4", "lined", {stage: "desk"}) line */
@@ -41,7 +64,19 @@ export const EXAMPLES: LibItem[] = raw(import.meta.glob('./examples/**/*.lmdl', 
   .map(([k, v]) => parse(k, v, 'example'))
   .sort((a, b) => FOLDERS.findIndex(f => f[0] === a.folder) - FOLDERS.findIndex(f => f[0] === b.folder) || (a.file === 'first-page.lmdl' ? -1 : b.file === 'first-page.lmdl' ? 1 : a.title.localeCompare(b.title)));
 /** a library page by key (keys saved by older versions end in .bd and still work) */
-export const byKey = (key: string | undefined) => { if (!key) return undefined; const k = libKeyNow(key); return EXAMPLES.find(e => e.key === k) ?? TEMPLATES.find(e => e.key === k); };
+// physics examples that moved into topic folders keep working under their old keys
+const MOVED: Record<string, string> = {
+  'examples/physics/projectile.lmdl': 'examples/physics/motion/projectile.lmdl',
+  'examples/physics/spring-mass.lmdl': 'examples/physics/oscillations/spring-mass.lmdl',
+  'examples/physics/damped-pendulum.lmdl': 'examples/physics/oscillations/damped-pendulum.lmdl',
+  'examples/physics/interference.lmdl': 'examples/physics/waves/interference.lmdl',
+  'examples/physics/kepler-orbit.lmdl': 'examples/physics/fields/kepler-orbit.lmdl',
+  'examples/physics/stress-tensor.lmdl': 'examples/physics/forces/stress-tensor.lmdl',
+};
+export const byKey = (key: string | undefined) => {
+  if (!key) return undefined; let k = libKeyNow(key); k = MOVED[k] ?? k;
+  return EXAMPLES.find(e => e.key === k) ?? TEMPLATES.find(e => e.key === k);
+};
 
 // ---- a blank page in any format
 export const SIZE_CHOICES: [string, string][] = [['A4', 'A4'], ['A4 landscape', 'A4 landscape'], ['A5', 'A5'], ['A5 landscape', 'A5 landscape'], ['A3', 'A3'], ['letter', 'Letter'], ['slide', 'Slide 16:9'], ['square', 'Square']];

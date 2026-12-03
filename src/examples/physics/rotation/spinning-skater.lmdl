@@ -1,0 +1,34 @@
+// Spinning skater — pulling the arms in lowers the moment of inertia, so the spin speeds up: angular momentum is conserved.
+page("A5 landscape", "paper")
+duration(8)
+
+ra = slider("arms", 0.8, 0.15, 0.9, {label: "\text{hand radius } r\ (\mathrm{m})", step: 0.01})
+Ib = 1.2                       // body
+mh = 4                         // each arm-and-hand, as a point mass
+L = (Ib + 2 * mh * 0.8^2) * 2  // set when the arms were out, spinning at 2 rad/s
+I = Ib + 2 * mh * ra^2
+w = L / I
+
+tex("\textbf{Spinning skater}", (14, 138), {size: 15, anchor: "w"})
+tex("L = I\omega = \text{constant}, \qquad I = I_{\text{body}} + 2mr^2", (14, 129), {size: 9.5, anchor: "w", color: "#555"})
+
+pr = onpage(axo(rad(30), rad(18)), (60, 40), 28)
+an = w * t * 0.5
+for k in 0..24 { a0 = 2 * pi * k / 24
+  line(pr((0.18 * cos(a0), 0.18 * sin(a0), 0)), pr((0.18 * cos(a0), 0.18 * sin(a0), 1.5)), {width: 0.25, color: "#7fb3e6"}) }
+curve(s => pr((0.18 * cos(s), 0.18 * sin(s), 1.5)), 0, 2 * pi, {width: 0.3})
+curve(s => pr((0.18 * cos(s), 0.18 * sin(s), 0)), 0, 2 * pi, {width: 0.3})
+for sgn in [-1, 1] {
+  hnd = (sgn * ra * cos(an), sgn * ra * sin(an), 1.1)
+  line(pr((0, 0, 1.1)), pr(hnd), {width: 0.6, color: "#1f6fd1"})
+  dot(pr(hnd), {r: 1.8, color: "#d64545"})
+}
+arrow(pr((0, 0, 1.55)), pr((0, 0, 1.55 + L / 25)), {color: "#8a4fd6", width: 0.55})
+tex("\vec L", pr((0.14, 0, 1.6 + L / 25)), {size: 9, color: "#8a4fd6", face: "viewer"})
+tex("\text{orbit the view}", (60, 14), {size: 7.5, color: "#666"})
+
+F = frame2d((122, 30), (66, 66), (0.1, 0.9), (0, 12), {xlabel: "r\ (\mathrm{m})", ylabel: "\omega\ (\mathrm{rad/s})", labelSize: 7})
+fplot(F, x => L / (Ib + 2 * mh * x^2), {color: "#1f6fd1"})
+dot(F.map((ra, w)), {r: 1, color: "#d64545"})
+tex("I = " + fmt(I, 2) + "\,\mathrm{kg\,m^2}, \quad \omega = " + fmt(w, 2) + "\,\mathrm{rad/s}", (155, 112), {size: 8.5})
+tex("K = \tfrac12 I\omega^2 = " + fmt(I * w^2 / 2, 1) + "\,\mathrm{J} \text{ (pulling in does work)}", (155, 104), {size: 7.5, color: "#555"})

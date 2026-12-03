@@ -1,0 +1,54 @@
+// Lab: Ohm's law — a resistor gives a straight I–V line through the origin; a filament lamp curves over as it heats up.
+page("A4", "paper")
+
+R = slider("R", 12, 2, 40, {label: "R\ (\Omega)", step: 0.5})
+lamp = toggle("lamp", 0, {label: "\text{swap the resistor for a filament lamp}"})
+seed = slider("seed", 1, 1, 30, {label: "\text{run the experiment again}", step: 1})
+Vs = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6]
+Ilamp(V) = 0.18 * (V / 6)^0.55                  // a 6 V, 0.18 A lamp
+Itrue(V) = lamp ? Ilamp(V) : V / R
+raw = measure(Itrue, Vs, {rel: 0.02, dy: 0.002, dx: 0.05, noise: 0.8, seed: seed})
+data = map(raw, p => (p.x, 1000 * p.y, 0.05, 1000 * p[3]))       // V and I in mA
+
+tex("\textbf{Lab: Ohm's law}", (105, 281), {size: 19})
+tex("V = IR \qquad R = \frac{V}{I} \text{ at every point; an ohmic conductor has the same } R \text{ everywhere}", (105, 268), {size: 11})
+line((20, 260), (190, 260), {width: 0.3})
+
+rows = map(raw, p => [fmt(p.x, 2), fmt(1000 * p.y, 1), fmt(1000 * p[3], 1), fmt(p.x / p.y, 1)])
+table((20, 252), rows, {head: ["V\ (\mathrm{V})", "I\ (\mathrm{mA})", "\Delta I\ (\mathrm{mA})", "R = V/I\ (\Omega)"], w: [18, 20, 20, 24], h: 5.4, size: 8})
+tex("\Delta V = \pm 0.05\,\mathrm{V}, \ \Delta I = \pm(2\% + 2\,\mathrm{mA})", (20, 178), {size: 7.5, anchor: "w", color: "#666"})
+
+ym = max(map(data, p => p.y + p[3])) * 1.15
+G = frame2d((112, 186), (78, 64), (0, 6.6), (0, ym), {xlabel: "V\ (\mathrm{V})", ylabel: "I\ (\mathrm{mA})", labelSize: 7})
+f = labplot(G, data, {fit: !lamp, origin: true, label: false})
+if lamp { fplot(G, V => 1000 * Ilamp(V), {color: "#d64545", width: 0.3, dash: 0.8}) }
+
+tex("\text{Results}", (20, 166), {size: 11.5, anchor: "w"})
+if !lamp {
+  Rm = 1000 / f.m
+  dR = Rm * f.dm / f.m
+  tex("\text{gradient} = \frac{1}{R} = " + pm(f.m, f.dm, "\mathrm{mA/V}"), (20, 156), {size: 9, anchor: "w"})
+  tex("R = " + pm(Rm, dR, "\Omega"), (20, 146), {size: 11, anchor: "w", color: "#1f6fd1"})
+  tex("\text{a straight line through the origin: the resistor is ohmic}", (20, 137), {size: 8.5, anchor: "w", color: "#2e9e5b"})
+} else {
+  tex("R \text{ rises from } " + fmt(Vs[0] / Ilamp(Vs[0]), 1) + "\,\Omega \text{ to } " + fmt(6 / Ilamp(6), 1) + "\,\Omega", (20, 156), {size: 10, anchor: "w", color: "#d64545"})
+  tex("\begin{array}{l}\text{the hotter filament resists more: the line curves over,} \\ \text{so the lamp is not ohmic and no single } R \text{ describes it}\end{array}", (20, 144), {size: 8.5, anchor: "w"})
+}
+
+// the circuit: supply, component, ammeter in series, voltmeter across
+line((40, 110), (40, 72), (130, 72), (130, 110), (40, 110), {width: 0.4})
+rect((36, 87), (8, 8), {fill: "#ffffff"})
+line((37, 92), (43, 92), {width: 0.7})
+line((38.5, 89.5), (41.5, 89.5), {width: 0.7})
+tex("0\text{–}6\,\mathrm{V}", (34, 91), {size: 7, anchor: "e"})
+circle((85, 110), 4, {fill: "#ffffff", stroke: "#333"})
+tex("A", (85, 110), {size: 8})
+if lamp { circle((130, 91), 4.5, {fill: "#fff6d6", stroke: "#333"})
+  line((126.8, 87.8), (133.2, 94.2), {width: 0.3})
+  line((126.8, 94.2), (133.2, 87.8), {width: 0.3}) } else { rect((127, 84), (6, 14), {fill: "#ffffff", stroke: "#333"}) }
+line((130, 101), (152, 101), (152, 81), (130, 81), {width: 0.3})
+circle((152, 91), 4, {fill: "#ffffff", stroke: "#333"})
+tex("V", (152, 91), {size: 8})
+
+line((20, 36), (190, 36), {width: 0.2, color: "#b8bec6"})
+tex("\begin{array}{l}\text{The best line is forced through the origin, since no voltage means no current.} \\ \text{Switch on the lamp: the same method now shows a curve, and } R = V/I \text{ changes down the table.}\end{array}", (20, 27), {size: 8, anchor: "w", color: "#555"})

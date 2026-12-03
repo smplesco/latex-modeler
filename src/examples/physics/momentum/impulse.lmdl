@@ -1,0 +1,35 @@
+// Impulse — a ball bounces off a wall; the area under the force–time graph is the change in momentum.
+page("A5 landscape", "paper")
+duration(4)
+
+v = slider("v", 12, 2, 30, {label: "v\ (\mathrm{m/s})", step: 0.5})
+tc = slider("tc", 8, 1, 40, {label: "\text{contact time } (\mathrm{ms})", step: 0.5})
+e = slider("e", 0.8, 0, 1, {label: "e", step: 0.01})
+m = 0.15
+dp = m * v * (1 + e)
+Fmax = pi / 2 * dp / (tc / 1000)
+
+tex("\textbf{Impulse}", (14, 138), {size: 15, anchor: "w"})
+tex("J = \int F\,dt = \Delta p = m(v_{\text{after}} - v_{\text{before}})", (14, 129), {size: 9.5, anchor: "w", color: "#555"})
+
+// the ball comes in from the left, bounces, and goes back slower
+rect((96, 70), (5, 48), {fill: "#cfd5dc", stroke: "#555"})
+s = t % 4
+bx = s < 2 ? 22 + 36 * s : 94 - 36 * e * (s - 2)
+dot((min(bx, 93), 92), {r: 3, color: "#d64545"})
+arrow((30, 108), (30 + 1.6 * v, 108), {color: "#1f6fd1", width: 0.45})
+tex("\vec p_{\text{before}}", (30 + 0.8 * v, 112), {size: 8, color: "#1f6fd1"})
+arrow((30 + 1.6 * v * e, 78), (30, 78), {color: "#2e9e5b", width: 0.45})
+tex("\vec p_{\text{after}}", (30 + 0.8 * v * e, 74), {size: 8, color: "#2e9e5b"})
+arrow((70, 64), (70 - 1.6 * v * (1 + e) / 2, 64), {color: "#8a4fd6", width: 0.6})
+tex("\Delta\vec p", (70 - 0.8 * v * (1 + e) / 2, 60), {size: 8, color: "#8a4fd6"})
+
+// force against time: a half-sine pulse with the same area for any contact time
+// the axis is fixed for this speed, so a shorter contact time shows up as a taller, narrower pulse
+F = frame2d((124, 30), (68, 70), (0, 42), (0, 1.1 * pi / 2 * dp / 0.004), {xlabel: "t\ (\mathrm{ms})", ylabel: "F\ (\mathrm{N})", labelSize: 7})
+bump(u) = u < 1 || u > 1 + tc ? 0 : Fmax * sin(pi * (u - 1) / tc)
+region(F, (x, y) => y <= bump(x), {fill: "#8a4fd6", opacity: 0.25})
+fplot(F, bump, {color: "#8a4fd6", n: 1200})
+tex("\text{area} = \Delta p = " + fmt(dp, 2) + "\,\mathrm{kg\,m/s}", (157, 108), {size: 8.5})
+tex("F_{\max} = " + fmt(Fmax, 0) + "\,\mathrm{N}", (157, 116), {size: 8.5, color: "#8a4fd6"})
+tex("\text{a longer contact time gives the same impulse with a smaller force}", (105, 14), {size: 8, color: "#666"})

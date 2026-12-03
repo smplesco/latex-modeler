@@ -1,0 +1,46 @@
+// Photoelectric effect — light knocks electrons out of a metal only if each photon carries more energy than the work function, however bright the light.
+page("A5 landscape", "paper")
+duration(4)
+
+f14 = slider("f", 9, 3, 16, {label: "f\ (10^{14}\,\mathrm{Hz})", step: 0.1})
+phi = slider("phi", 2.3, 1.8, 5.5, {label: "\phi\ (\mathrm{eV})", step: 0.05})
+h = 4.136e-15                                   // eV s
+E = h * f14 * 1e14
+K = E - phi
+lam = 3e8 / (f14 * 1e14) * 1e9
+col = lam < 380 ? "#7b5bb5" : lam > 700 ? "#8c2a2a" : hsl(clamp(270 - (lam - 380) * 0.84, 0, 270), 90, 48)
+
+tex("\textbf{Photoelectric effect}", (14, 138), {size: 15, anchor: "w"})
+tex("hf = \phi + E_{k,\max}, \qquad f_0 = \frac{\phi}{h} = " + fmt(phi / h / 1e14, 2) + " \times 10^{14}\,\mathrm{Hz}", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+// light coming in, electrons coming out
+rect((60, 30), (8, 70), {fill: "#b9c1cb", stroke: "#7d8794"})
+tex("\text{metal}", (64, 24), {size: 7.5})
+for k in 0..4 {
+  y = 42 + k * 15
+  u = (t * 0.9 + k * 0.23) % 1
+  x0 = 14 + 40 * u
+  curve(s => (x0 + s, y + s * 0.35 + 1.6 * sin(s * 2 * pi / (lam / 60))), 0, 8, {n: 60, color: col, width: 0.45})
+}
+tex("\lambda = " + fmt(lam, 0) + "\,\mathrm{nm}", (34, 108), {size: 8.5, color: col})
+if K > 0 {
+  sp = sqrt(K) * 18
+  for k in 0..5 {
+    u = (t * 0.7 + k * 0.2) % 1
+    p = (69 + sp * u * 1.4, 40 + k * 12 + sp * u * 0.3 * (k - 2))
+    dot(p, {r: 0.9, color: "#1f6fd1"})
+  }
+  tex("e^-", (69 + sp * 1.1, 100), {size: 8, color: "#1f6fd1"})
+} else {
+  tex("\begin{array}{l}\text{no electrons,} \\ \text{however bright} \\ \text{the light}\end{array}", (72, 64), {size: 7.5, color: "#d64545", anchor: "w"})
+}
+
+// maximum kinetic energy against frequency: a straight line of slope h
+G = frame2d((116, 26), (72, 84), (0, 16), (-5.5, 5), {xlabel: "f\ (10^{14}\,\mathrm{Hz})", ylabel: "E_{k,\max}\ (\mathrm{eV})", labelSize: 6.5})
+fplot(G, x => h * x * 1e14 - phi, {color: "#9aa1aa", dash: 0.7, width: 0.25})
+fplot(G, x => h * x * 1e14 - phi, {from: phi / h / 1e14, color: "#1f6fd1"})
+dot(G.map((phi / h / 1e14, 0)), {r: 1, color: "#1f6fd1"})
+tex("f_0", G.map((phi / h / 1e14, 0)) + (0, 3), {size: 8})
+dot(G.map((f14, max(K, 0))), {r: 1.2, color: "#d64545"})
+tex("\text{slope} = h, \quad \text{intercept} = -\phi", (152, 16), {size: 7.5, color: "#666"})
+tex(K > 0 ? "E_{k,\max} = " + fmt(K, 2) + "\,\mathrm{eV}, \;\; V_s = " + fmt(K, 2) + "\,\mathrm{V}" : "hf = " + fmt(E, 2) + "\,\mathrm{eV} < \phi", (152, 116), {size: 8.5})

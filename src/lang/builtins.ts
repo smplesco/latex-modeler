@@ -2,6 +2,7 @@
 import { Vec, Mat, binop, isObj, typeName, show } from './values';
 import { plotBuiltins } from './plots';
 import { extraBuiltins } from './extras';
+import { physicsBuiltins } from './physics';
 
 import { PAGES, PAGE_STYLES, STAGES } from './pages';
 export { PAGES, PAGE_STYLES, STAGES };
@@ -236,5 +237,6 @@ export function makeBuiltins(ctx: any): Record<string, any> {
   B.arrowh = B.arrow; B.polyline = B.line; B.path = B.line;
   Object.assign(B, plotBuiltins(ctx, add, ink, W, B));
   Object.assign(B, extraBuiltins(ctx, add, ink, W, B));
+  Object.assign(B, physicsBuiltins(ctx, add, ink, W, B));
   return B;
 }

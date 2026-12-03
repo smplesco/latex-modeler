@@ -1,0 +1,29 @@
+// Binding energy per nucleon — iron is the most tightly bound nucleus, so fusing light nuclei and splitting heavy ones both release energy.
+page("A5 landscape", "paper")
+
+A = slider("A", 56, 4, 238, {label: "\text{mass number } A", step: 1})
+// the semi-empirical mass formula (MeV), with the most stable Z for each A
+Zs(a) = a / (2 + 0.0155 * a^(2 / 3))
+BE(a) = { z = Zs(a)
+  15.75 * a - 17.8 * a^(2 / 3) - 0.711 * z^2 / a^(1 / 3) - 23.7 * (a - 2 * z)^2 / a }
+known = [[2, 1.11, "{}^2\mathrm{H}", (2, 0), "w"], [4, 7.07, "{}^4\mathrm{He}", (-2.5, 0), "e"], [6, 5.33, "{}^6\mathrm{Li}", (2, 0), "w"], [12, 7.68, "{}^{12}\mathrm{C}", (2, -2.5), "w"], [16, 7.98, "{}^{16}\mathrm{O}", (1, 3), "w"], [56, 8.79, "{}^{56}\mathrm{Fe}", (0, 3.5), "c"], [235, 7.59, "{}^{235}\mathrm{U}", (0, 3.5), "c"]]
+
+tex("\textbf{Binding energy per nucleon}", (14, 138), {size: 15, anchor: "w"})
+tex("E_b = \Delta m\,c^2, \qquad \Delta m = Zm_p + (A - Z)m_n - m_{\text{nucleus}}", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+F = frame2d((22, 22), (120, 92), (0, 250), (0, 9.5), {xlabel: "A", ylabel: "E_b / A\ (\mathrm{MeV})", labelSize: 7})
+fplot(F, a => BE(a) / a, {from: 20, color: "#1f6fd1"})
+for k in known { dot(F.map((k[0], k[1])), {r: 0.9, color: "#333"})
+  tex(k[2], F.map((k[0], k[1])) + k[3], {size: 7, anchor: k[4]}) }
+dot(F.map((A, BE(A) / A)), {r: 1.3, color: "#d64545"})
+arrow(F.map((30, 5)), F.map((52, 8)), {color: "#e08a1e", width: 0.4})
+tex("\text{fusion}", F.map((30, 5)) + (0, -3), {size: 8, color: "#e08a1e"})
+arrow(F.map((235, 6.4)), F.map((120, 7.4)), {color: "#8a4fd6", width: 0.4})
+tex("\text{fission}", F.map((180, 6.3)), {size: 8, color: "#8a4fd6"})
+
+tex("A = " + str(A) + ", \ Z \approx " + fmt(Zs(A), 0), (150, 108), {size: 9.5, anchor: "w"})
+tex("E_b = " + fmt(BE(A), 0) + "\,\mathrm{MeV}", (150, 99), {size: 9.5, anchor: "w"})
+tex("E_b/A = " + fmt(BE(A) / A, 2) + "\,\mathrm{MeV}", (150, 90), {size: 9.5, anchor: "w", color: "#d64545"})
+tex("\begin{array}{l}\text{splitting } {}^{235}\mathrm{U} \text{ into two} \\ \text{nuclei near } A = 117 \\ \text{releases about}\end{array}", (150, 72), {size: 7.5, anchor: "w"})
+tex(fmt(235 * (BE(117) / 117 - 7.59), 0) + "\,\mathrm{MeV}", (150, 56), {size: 10, anchor: "w", color: "#8a4fd6"})
+tex("\begin{array}{l}\text{curve: the liquid-drop model} \\ \text{dots: measured values}\end{array}", (150, 34), {size: 7, anchor: "w", color: "#666"})

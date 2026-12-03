@@ -8,6 +8,8 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { joinInk, splitInk } from '../src/inkfile';
 import { importTikZ } from '../src/import/tikz';
 import { runHandTests } from './hand';
+import { LAWS } from '../src/model/laws';
+import { recognizeLaw, lawPage } from '../src/model/lawpage';
 
 const EXTRA = [
   'y = x^2', 'y = \\tan x', 'y = \\ln x', 'y = \\sqrt{x}', 'y = e^x', 'y = \\frac{1}{x}', 'y = |x - 1| + |x + 1|', 'y = \\lfloor x \\rfloor',
@@ -102,6 +104,33 @@ for (const f of [...walk('src/examples'), ...walk('src/templates')]) {
   }
   catch (e: any) { fail++; console.log(`✗ example ${f}: line ${e.line}: ${e.message}`); }
 }
+// pages with sliders and toggles must also run with every one of them at its minimum and at its maximum
+for (const f of walk('src/examples')) {
+  const src = readFileSync(f, 'utf8');
+  let ctls: any[] = [];
+  try { ctls = runProgram(src, 0, { measure: () => 10 }).controls ?? []; } catch { continue; }   // reported above
+  if (!ctls.length) continue;
+  n++;
+  try {
+    for (const which of ['min', 'max'] as const) {
+      const sliders = Object.fromEntries(ctls.map((c: any) => [c.name, c[which]]));
+      for (const t of [0, 2.5, 7.5]) runProgram(src, t, { measure: () => 10, sliders });
+    }
+    console.log(`✓ extremes  ${ctls.length} controls  ${f.replace('src/', '')}`);
+  } catch (e: any) { fail++; console.log(`✗ extremes ${f}: line ${e.line}: ${e.message}`); }
+}
+// every example folder has a place on the start screen
+{
+  const lib = readFileSync('src/library.ts', 'utf8');
+  const known = new Set([...lib.matchAll(/\{ id: '([a-z-]+)', label:/g)].map(m => m[1]));
+  for (const f of walk('src/examples')) {
+    const folder = f.split('/').slice(-2)[0]; n++;
+    if (!known.has(folder)) { fail++; console.log(`✗ library   ${f}: folder "${folder}" is not listed in FOLDER_INFO`); }
+  }
+  const moved = [...lib.matchAll(/'(examples\/[^']+)': '(examples\/[^']+)'/g)];
+  for (const [, , to] of moved) { n++; if (!walk('src/examples').includes('src/' + to)) { fail++; console.log(`✗ library   moved key points at a missing file: ${to}`); } }
+  console.log(`✓ library   ${known.size} folders, ${moved.length} moved keys`);
+}
 // sliders, slides and the simulation helpers
 {
   const check = (name: string, ok: boolean) => { n++; if (!ok) { fail++; console.log('✗ lang      ' + name); } else console.log('✓ lang      ' + name); };
@@ -127,7 +156,60 @@ for (const f of [...walk('src/examples'), ...walk('src/templates')]) {
   check('odeat: half a period of an oscillator', Math.abs(osc[0] + 1) < 1e-4 && Math.abs(osc[1]) < 1e-4);
   const r = runProgram('dot((rand(3), rand(3)))\ndot((rand(4), rand(3, 7)))', 0, M).prims;
   check('rand is repeatable and in [0, 1)', r[0].p[0] === r[0].p[1] && r[0].p[0] !== r[1].p[0] && r.every((p: any) => p.p[0] >= 0 && p.p[0] < 1));
+  // physics: free-body diagrams, energy bars and the lab tools
+  const fb = runProgram('r = fbd((50, 50), [{F: (0, -10), label: "F_g"}, {F: (0, 10), label: "F_N"}, {F: (3, 0), label: "F_a"}], {net: true, box: 8})\nprint(r.x, r.y)', 0, M);
+  check('fbd: the net force is the vector sum', fb.out[0].text === '3 0');
+  check('fbd: one arrow per force plus the net force', fb.prims.filter((p: any) => p.kind === 'arrow').length === 4);
+  check('fbd: forces start at the object', fb.prims.filter((p: any) => p.kind === 'arrow').every((p: any) => p.a[0] === 50 && p.a[1] === 50));
+  const tilt = runProgram('r = fbd((0, 0), [{F: (0, -10)}], {axes: rad(30)})\nprint(fmt(r.along, 3), fmt(r.perp, 3))', 0, M);
+  check('fbd: components along tilted axes', tilt.out[0].text === '-5.000 -8.660');
+  let bad = ''; try { runProgram('fbd((0, 0), [{label: "F"}])', 0, M); } catch (e: any) { bad = e.message; } check('fbd: a force without F is a readable error', /force 1/.test(bad));
+  const eb = runProgram('r = energybars((10, 10), [{name: "K", value: 6}, {name: "U", value: 4}], {total: true})\nprint(r.total)', 0, M);
+  check('energybars: bars and total', eb.out[0].text === '10' && eb.prims.filter((p: any) => p.kind === 'poly').length === 2);
+  const lf = runProgram('d = [(1, 2, 0.3), (2, 4.1, 0.3), (3, 5.8, 0.3), (4, 8.2, 0.3)]\nf = fit(d)\nprint(fmt(f.m, 3), fmt(f.mmax, 3), fmt(f.mmin, 3), f.method)', 0, M);
+  check('fit: least squares and the extreme lines', lf.out[0].text === '2.030 2.200 1.867 extreme lines');
+  const lo = runProgram('f = fit([(1, 2), (2, 4), (3, 6)], {origin: true})\nprint(fmt(f.m, 6), f.b)', 0, M);
+  check('fit: through the origin', lo.out[0].text === '2.000000 0');
+  const ff = runProgram('f = fit([(1, 2, 0.01), (2, 5, 0.01), (3, 5.5, 0.01)])\nprint(f.method)', 0, M);
+  check('fit: falls back to the first and last points when no line fits every bar', ff.out[0].text === 'first and last points');
+  const ms = runProgram('d = measure(x => 2 * x, [1, 2, 3], {dy: 0.1, seed: 4})\nprint(len(d), d[0][3])\nd2 = measure(x => 2 * x, [1, 2, 3], {dy: 0.1, seed: 4})\nprint(d == d2)', 0, M);
+  check('measure: repeatable readings with uncertainties', ms.out[0].text === '3 0.1');
+  const lp = runProgram('F = frame2d((10, 10), (80, 60), (0, 4), (0, 10))\nf = labplot(F, [(1, 2, 0.3), (2, 4.1, 0.3), (3, 5.8, 0.3)])\nprint(fmt(f.m, 2))', 0, M);
+  check('labplot: draws error bars and returns the fit', lp.out[0].text === '1.90' && lp.prims.some((p: any) => p.kind === 'segs'));
+  const cv = runProgram('d = csv("t,x\n0,1\n0.5,2.5\nnot a row\n1,4")\nprint(len(d), d[2].y)\nd2 = csv("a;b;c\n1,5;2;3", {cols: [0, 2]})\nprint(d2[0])', 0, M);
+  check('csv: headers skipped, columns picked, decimal commas', cv.out[0].text === '3 4' && cv.out[1].text === '(1.5, 3)');
+  const st = runProgram('print(mean([2, 4, 6]), stdev([2, 4, 6]), pm(9.8123, 0.0412, "m/s^2"))', 0, M);
+  check('mean, stdev and pm', st.out[0].text === '4 2 (9.81 \\pm 0.04)\\,\\mathrm{m/s^2}');
+  const tb = runProgram('y = table((10, 100), [(1, 2), (3, 4)], {head: ["x", "y"]})\nprint(y)', 0, M);
+  check('table: rows go down from the top-left corner', tb.prims.filter((p: any) => p.kind === 'tex').length === 6);
   check('spring draws a zig-zag', runProgram('spring((0, 0), (40, 0), {coils: 5})', 0, M).prims[0].pts.length === 14);   // ends, two lead-ins and 2 × 5 zig-zag corners
+}
+// type a law: every law is recognised in its main form and its rearrangements, and its page runs with the sliders anywhere
+for (const law of LAWS) {
+  n++;
+  try {
+    for (const inp of [law.forms[0], ...Object.values(law.solve)]) {
+      const m = recognizeLaw(inp);
+      if (!m) { if (inp === law.forms[0]) throw new Error('not recognised: ' + inp); continue; }
+      if (m.law.id !== law.id) throw new Error(`${inp} was read as ${m.law.id}`);
+      const code = lawPage(m, inp);
+      const sl = law.q.filter(q => !q.fixed && q.id !== m.target);
+      for (const sliders of [{}, Object.fromEntries(sl.map(q => [q.id, q.min])), Object.fromEntries(sl.map(q => [q.id, q.max]))])
+        for (const t of [0, 2.2]) runProgram(code, t, { measure: () => 10, sliders });
+    }
+    console.log(`✓ law       ${law.id}`);
+  } catch (e: any) { fail++; console.log(`✗ law ${law.id}: ${e.line ? 'line ' + e.line + ': ' : ''}${e.message}`); }
+}
+{
+  const check = (name: string, ok: boolean) => { n++; if (!ok) { fail++; console.log('✗ law       ' + name); } else console.log('✓ law       ' + name); };
+  const read = (s: string) => { const m = recognizeLaw(s); return m ? m.law.id + '/' + m.target : ''; };
+  check('typed forms: ℓ, Δx, KE, ΣF, f′, e for emissivity', read('T = 2\\pi\\sqrt{\\ell/g}') === 'pendulum/T' && read('v^2 = u^2 + 2a\\Delta x') === 'suvat-v2/v' && read('KE = \\frac12 mv^2') === 'kinetic/K'
+    && read('\\Sigma F = ma') === 'newton2/F' && read("f' = f\\frac{v}{v - v_s}") === 'doppler/f_o' && read('P = e\\sigma AT^4') === 'stefan/P');
+  check('the quantity on the left is the one solved for', read('g = \\frac{4\\pi^2 L}{T^2}') === 'pendulum/g' && read('I = \\frac{V}{R}') === 'ohm/I');
+  check('left-out quantities: W = Fd, P = ρgh, s = ut + ½at²', read('W = Fd') === 'work/W' && read('P = \\rho gh') === 'pressure-depth/P' && read('s = ut + \\frac{1}{2}at^2') === 'suvat-x/x');
+  check('maths is not mistaken for physics', ['y = x^2', 'y = mx + b', 'V = \\frac{4}{3}\\pi r^3', 'x^2 + y^2 = 4', 'y = a x^2 + b x + c'].every(s => read(s) === ''));
+  const am = autoModel('PV = nRT');
+  check('auto-model writes a law page', am.ok && am.kind === 'law' && /slider\("n"/.test(am.code!) && /labplot/.test(am.code!));
 }
 // TikZ / pgfplots import: every sample converts and the page it makes runs
 for (const f of readdirSync('tests/tikz').filter(f => f.endsWith('.tex'))) {

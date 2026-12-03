@@ -1,0 +1,35 @@
+// Balancing a seesaw — torques about the pivot: clockwise and anticlockwise must cancel for it to balance.
+page("A5 landscape", "paper")
+duration(4)
+
+m1 = slider("m1", 30, 5, 60, {label: "m_1\ (\mathrm{kg})", step: 0.5})
+d1 = slider("d1", 1.2, 0.2, 2, {label: "d_1\ (\mathrm{m})", step: 0.01})
+m2 = slider("m2", 20, 5, 60, {label: "m_2\ (\mathrm{kg})", step: 0.5})
+d2 = slider("d2", 1.8, 0.2, 2, {label: "d_2\ (\mathrm{m})", step: 0.01})
+g = 9.81
+net = m2 * g * d2 - m1 * g * d1          // clockwise positive
+
+tex("\textbf{Balancing a seesaw}", (14, 138), {size: 15, anchor: "w"})
+tex("\Sigma\tau = m_2 g d_2 - m_1 g d_1 = " + fmt(net, 0) + "\,\mathrm{N\,m}", (14, 129), {size: 9.5, anchor: "w", color: "#555"})
+
+P = (105, 70)
+sc = 40                   // mm per metre
+tilt = -clamp(net / 400, -1, 1) * rad(14)
+u = (cos(tilt), sin(tilt))
+poly([P, P + (-7, -16), P + (7, -16)], {fill: "#cfd5dc", stroke: "#555"})
+line(P - 2.2 * sc * u, P + 2.2 * sc * u, {width: 1.4, color: "#8a7f6a"})
+dot(P, {r: 0.9})
+B1 = P - d1 * sc * u
+B2 = P + d2 * sc * u
+s1 = 3 + 0.9 * sqrt(m1)
+s2 = 3 + 0.9 * sqrt(m2)
+rect(B1 + (-s1 / 2, 0.8), (s1, s1), {fill: "#2b6cb0", stroke: "#1d4f86"})
+rect(B2 + (-s2 / 2, 0.8), (s2, s2), {fill: "#e08a1e", stroke: "#a4610f"})
+tex("m_1", B1 + (0, 0.8 + s1 / 2), {size: 8, color: "#ffffff"})
+tex("m_2", B2 + (0, 0.8 + s2 / 2), {size: 8, color: "#ffffff"})
+
+// a force diagram: each force drawn where it acts on the beam
+k = 0.05
+fbd(P, [{F: (0, -m1 * g), label: "m_1 g", at: -d1 * sc * u}, {F: (0, -m2 * g), label: "m_2 g", at: d2 * sc * u}, {F: (0, (m1 + m2) * g), label: "\vec F_{\text{pivot}}"}], {scale: k, size: 8, r: 0.6})
+tex(abs(net) < 5 ? "\text{balanced: } m_1 d_1 = m_2 d_2" : net > 0 ? "\text{turns clockwise}" : "\text{turns anticlockwise}", (105, 18), {size: 10, color: abs(net) < 5 ? "#2e9e5b" : "#d64545"})
+tex("\text{to balance, } d_2 = \frac{m_1 d_1}{m_2} = " + fmt(m1 * d1 / m2, 2) + "\,\mathrm{m}", (105, 10), {size: 8.5, color: "#555"})

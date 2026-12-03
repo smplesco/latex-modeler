@@ -1,0 +1,45 @@
+// Carnot engine — a gas taken round a cycle between a hot and a cold reservoir; the enclosed area is the work done.
+page("A5 landscape", "paper")
+duration(8)
+
+TH = slider("TH", 500, 320, 900, {label: "T_H\ (\mathrm{K})", step: 1})
+TC = slider("TC", 300, 200, 310, {label: "T_C\ (\mathrm{K})", step: 1})
+n = 1
+R = 8.314
+gm = 5 / 3                                      // a monatomic gas
+V1 = 10
+V2 = 20
+r = (TH / TC)^(1 / (gm - 1))
+V3 = V2 * r
+V4 = V1 * r
+iso(Tk, v) = n * R * Tk / v                    // kPa with V in litres
+ad(v0, Tk, v) = iso(Tk, v0) * (v0 / v)^gm
+upper(v) = v <= V2 ? iso(TH, v) : ad(V2, TH, v)
+lower(v) = v <= V4 ? ad(V1, TH, v) : iso(TC, v)
+Wd = n * R * (TH - TC) * log(V2 / V1)
+QH = n * R * TH * log(V2 / V1)
+
+tex("\textbf{Carnot engine}", (14, 138), {size: 15, anchor: "w"})
+tex("\eta = \frac{W}{Q_H} = 1 - \frac{T_C}{T_H} = " + fmt(100 * (1 - TC / TH), 1) + "\%", (14, 128), {size: 10, anchor: "w", color: "#555"})
+
+Vmax = V3 * 1.1
+F = frame2d((20, 20), (112, 92), (0, Vmax), (0, iso(TH, V1) * 1.12), {xlabel: "V\ (\mathrm{L})", ylabel: "P\ (\mathrm{kPa})", labelSize: 7})
+region(F, (x, y) => x >= V1 && x <= V3 && y <= upper(x) && y >= lower(x), {fill: "#8a4fd6", opacity: 0.2})
+fplot(F, v => iso(TH, v), {from: V1, to: V2, color: "#d64545"})
+fplot(F, v => ad(V2, TH, v), {from: V2, to: V3, color: "#555"})
+fplot(F, v => iso(TC, v), {from: V4, to: V3, color: "#1f6fd1"})
+fplot(F, v => ad(V1, TH, v), {from: V1, to: V4, color: "#555"})
+tex("W", F.map(((V1 + V3) / 2, (upper((V1 + V3) / 2) + lower((V1 + V3) / 2)) / 2)), {size: 11, color: "#8a4fd6"})
+
+// a point going round: the four strokes, two seconds each
+s = (t % 8) / 2
+st = floor(s)
+u = s - st
+v = st == 0 ? V1 + (V2 - V1) * u : st == 1 ? V2 + (V3 - V2) * u : st == 2 ? V3 + (V4 - V3) * u : V4 + (V1 - V4) * u
+p = st == 0 ? iso(TH, v) : st == 1 ? ad(V2, TH, v) : st == 2 ? iso(TC, v) : ad(V1, TH, v)
+dot(F.map((v, p)), {r: 1.3, color: "#e08a1e"})
+names = ["\begin{array}{l}\text{1: hot isothermal expansion} \\ \text{heat } Q_H \text{ flows in}\end{array}", "\begin{array}{l}\text{2: adiabatic expansion} \\ \text{the gas cools}\end{array}", "\begin{array}{l}\text{3: cold isothermal compression} \\ \text{heat } Q_C \text{ flows out}\end{array}", "\begin{array}{l}\text{4: adiabatic compression} \\ \text{the gas warms}\end{array}"]
+tex(names[st], (140, 100), {size: 8, anchor: "w"})
+
+energybars((146, 34), [{name: "Q_H", value: QH, color: "#d64545"}, {name: "W", value: Wd, color: "#8a4fd6"}, {name: "Q_C", value: QH - Wd, color: "#1f6fd1"}], {size: (42, 46), unit: "J", digits: 0, title: "\text{energy per cycle}"})
+tex("\text{no engine between these temperatures can do better}", (167, 16), {size: 7, color: "#666"})

@@ -1,0 +1,45 @@
+// Venturi tube — water speeds up where the pipe narrows, and its pressure drops (continuity and Bernoulli).
+page("A5 landscape", "paper")
+duration(6)
+
+v1 = slider("v1", 1.2, 0.2, 3, {label: "v_1\ (\mathrm{m/s})", step: 0.01})
+ratio = slider("ratio", 0.45, 0.15, 1, {label: "A_2/A_1", step: 0.01})
+rho = 1000
+g = 9.81
+v2 = v1 / ratio
+dP = 0.5 * rho * (v2^2 - v1^2)
+
+tex("\textbf{Venturi tube}", (14, 138), {size: 15, anchor: "w"})
+tex("A_1 v_1 = A_2 v_2, \qquad P_1 + \tfrac12\rho v_1^2 = P_2 + \tfrac12\rho v_2^2", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+yc = 46
+h1 = 24
+h2 = h1 * ratio
+top(x) = x < 70 ? yc + h1 / 2 : x < 90 ? yc + h1 / 2 - (h1 - h2) / 2 * (x - 70) / 20 : x < 120 ? yc + h2 / 2 : x < 140 ? yc + h2 / 2 + (h1 - h2) / 2 * (x - 120) / 20 : yc + h1 / 2
+curve(x => (x, top(x)), 16, 194, {n: 400, width: 0.5})
+curve(x => (x, 2 * yc - top(x)), 16, 194, {n: 400, width: 0.5})
+region(frame2d((16, 20), (178, 60), (16, 194), (20, 80), {axes: false, grid: false}), (x, y) => abs(y - yc) <= top(x) - yc, {fill: "#7fb3e6", opacity: 0.35})
+
+// water parcels: one trip along the pipe, worked out once, then shared out among the parcels
+pv(x) = 8 * v1 * (h1 / 2) / (top(x) - yc)          // page speed: faster where the pipe is narrow
+trip = (12 * 108 + 15 * h2 + 10 * (h1 + h2)) / (8 * v1 * h1 / 2)
+path = ode((s, y) => (pv(y.x), 0), (16, 0), trip, {n: 600})
+for k in 0..24 {
+  i = floor(((k / 24 + t / trip) % 1) * (len(path) - 1))
+  x = min(path[i].x, 194)
+  dot((x, yc + (rand(k) - 0.5) * 1.6 * (top(x) - yc)), {r: 0.8, color: "#1f6fd1"})
+}
+
+// pressure gauges: open tubes whose water level shows the pressure
+P1 = 48                                  // height of the first column (mm on the page)
+P2 = P1 - dP / (rho * g) * 1000 / 10     // 1 mm on the page = 1 cm of water
+for gx in [[40, P1], [105, P2], [170, P1]] {
+  line((gx[0] - 2, top(gx[0])), (gx[0] - 2, 120), {width: 0.3})
+  line((gx[0] + 2, top(gx[0])), (gx[0] + 2, 120), {width: 0.3})
+  hh = max(0, gx[1])
+  rect((gx[0] - 2, top(gx[0])), (4, hh + 0.01), {fill: "#7fb3e6", opacity: 0.6})
+}
+tex("v_1 = " + fmt(v1, 2) + "\,\mathrm{m/s}", (40, 22), {size: 8.5})
+tex("v_2 = " + fmt(v2, 2) + "\,\mathrm{m/s}", (105, 22), {size: 8.5})
+tex("P_1 - P_2 = " + fmt(dP / 1000, 2) + "\,\mathrm{kPa}", (105, 14), {size: 8.5, color: "#d64545"})
+tex(P2 < 0 ? "\text{the pressure drop is bigger than this gauge can show}" : "\text{faster water, lower pressure}", (170, 14), {size: 7, color: "#666"})

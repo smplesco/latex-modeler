@@ -1,0 +1,28 @@
+// Doppler effect — a moving source squeezes the waves ahead of it; faster than sound, they pile up into a shock cone.
+page("A5 landscape", "paper")
+duration(6)
+
+M = slider("M", 0.5, 0, 1.6, {label: "v_s / v \text{ (Mach number)}", step: 0.01})
+f0 = 440
+c = 12                          // wave speed on the page (mm/s)
+tt = t % 6
+
+tex("\textbf{Doppler effect}", (14, 138), {size: 15, anchor: "w"})
+tex("f_{\text{ahead}} = \frac{f}{1 - v_s/v}, \qquad f_{\text{behind}} = \frac{f}{1 + v_s/v}", (14, 127), {size: 9.5, anchor: "w", color: "#555"})
+
+xs(s) = 52 + M * c * s
+yc = 66
+for k in 0..21 {
+  te = k * 0.3
+  if te <= tt && tt - te < 3.6 { circle((xs(te), yc), max(0.01, c * (tt - te)), {width: 0.25, color: "#2b6cb0"}) }
+}
+dot((xs(tt), yc), {r: 1.8, color: "#d64545"})
+if M > 1 {
+  ha = asin(1 / M)
+  line((xs(tt), yc), (xs(tt), yc) + 90 * (-cos(ha), sin(ha)), {color: "#d64545", width: 0.35})
+  line((xs(tt), yc), (xs(tt), yc) + 90 * (-cos(ha), -sin(ha)), {color: "#d64545", width: 0.35})
+  tex("\text{shock cone: } \sin\alpha = \frac{v}{v_s} \Rightarrow \alpha = " + fmt(deg(ha), 1) + "^\circ", (196, 120), {size: 8.5, anchor: "e", color: "#d64545"})
+} else {
+  tex("\text{ahead: } " + fmt(f0 / (1 - M), 0) + "\,\mathrm{Hz} \quad \text{behind: } " + fmt(f0 / (1 + M), 0) + "\,\mathrm{Hz} \quad (f = 440\,\mathrm{Hz})", (196, 120), {size: 8.5, anchor: "e"})
+}
+tex(M < 0.01 ? "\text{a still source: evenly spaced circles}" : M < 1 ? "\text{the waves bunch up ahead and spread out behind}" : "\text{faster than its own waves: a sonic boom}", (105, 12), {size: 8, color: "#666"})

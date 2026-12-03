@@ -86,7 +86,7 @@ export function plotBuiltins(ctx: any, add: (p: any, fig?: number) => any, ink: 
       }
       if (o.box) add({ kind: 'line', pts: [raw([x0, y0]), raw([x1, y0]), raw([x1, y1]), raw([x0, y1])], closed: true, color: c.edge, width: 0.2, opacity: 1 }, 0);
       if (!no(o.axes)) {
-        const ay = (y0 <= 0 && 0 <= y1) ? 0 : y0, ax = (x0 <= 0 && 0 <= x1) ? 0 : x0, ext = 3.5;
+        const ay = (!o.edge && y0 <= 0 && 0 <= y1) ? 0 : y0, ax = (!o.edge && x0 <= 0 && 0 <= x1) ? 0 : x0, ext = 3.5;
         const a1 = raw([x0, ay]), a2 = raw([x1, ay]), b1 = raw([ax, y0]), b2 = raw([ax, y1]);
         B.arrow(V(a1), V([a2[0] + ext, a2[1]]), { color: axC, width: 0.25, head: 1.9 });
         B.arrow(V(b1), V([b2[0], b2[1] + ext]), { color: axC, width: 0.25, head: 1.9 });
@@ -387,7 +387,7 @@ export function plotBuiltins(ctx: any, add: (p: any, fig?: number) => any, ink: 
             T(labels[a], Pt(tp[0], tp[1], tp[2]), { size: ts, face: 'viewer' });
           });
         }
-      } else {
+      } else if (o.style !== 'none') {
         // textbook axes through the origin
         const o3 = [m.min(x1, m.max(x0, 0)), m.min(y1, m.max(y0, 0)), m.min(z1, m.max(z0, 0))];
         const axC = o.color ?? ink({});

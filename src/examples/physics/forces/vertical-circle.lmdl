@@ -1,0 +1,34 @@
+// Vertical circle — a ball on a string; the tension is largest at the bottom and smallest at the top.
+page("A5 landscape", "paper")
+duration(8)
+
+vb = slider("vb", 8, 3, 12, {label: "v_{\text{bottom}}\ (\mathrm{m/s})", step: 0.05})
+m = 0.5
+r = 1
+g = 9.81
+
+tex("\textbf{Vertical circle}", (14, 138), {size: 15, anchor: "w"})
+tex("T + mg\cos\phi = \frac{mv^2}{r} \;\; (\phi \text{ from the top}), \qquad v^2 = v_{\text{bottom}}^2 - 2gr(1 - \cos\varphi)", (14, 128), {size: 9, anchor: "w", color: "#555"})
+
+// speed and tension at angle ph measured from the bottom
+vsq(ph) = vb^2 - 2 * g * r * (1 - cos(ph))
+Tn(ph) = m * vsq(ph) / r + m * g * cos(ph)
+dph(s, ph) = sqrt(max(0.04, vsq(ph))) / r
+ph = odeat(dph, 0, t * 0.35, {dt: 0.005})
+
+c = (52, 68)
+Rr = 34
+circle(c, Rr, {dash: 0.8, width: 0.2, color: "#9aa1aa"})
+dot(c, {r: 0.8})
+B = c + Rr * (sin(ph), -cos(ph))
+line(c, B, {width: 0.3, color: "#555"})
+fbd(B, [{F: (0, -m * g), label: "m\vec g"}, {F: Tn(ph) * (-sin(ph), cos(ph)), label: "\vec T"}], {scale: 30 / Tn(0), r: 1.6, net: true, size: 8})
+slack = vsq(pi) < g * r
+tex(slack ? "\text{too slow: the string goes slack before the top}" : "T_{\text{top}} = " + fmt(Tn(pi), 1) + "\,\mathrm{N}, \quad T_{\text{bottom}} = " + fmt(Tn(0), 1) + "\,\mathrm{N}", (52, 18), {size: 8.5, color: slack ? "#d64545" : "#333"})
+
+// tension around the loop
+F = frame2d((112, 26), (80, 80), (0, 2 * pi), (min(0, Tn(pi)) - 2, Tn(0) * 1.12), {piTicks: true, xlabel: "\varphi", ylabel: "T\ (\mathrm{N})", labelSize: 7})
+fplot(F, Tn, {color: "#1f6fd1"})
+pm2 = ph % (2 * pi)
+dot(F.map((pm2, Tn(pm2))), {r: 1, color: "#d64545"})
+tex("\text{the minimum speed at the top is } \sqrt{gr} = " + fmt(sqrt(g * r), 2) + "\,\mathrm{m/s}", (152, 14), {size: 7.5, color: "#666"})

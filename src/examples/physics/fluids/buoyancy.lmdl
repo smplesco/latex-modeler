@@ -1,0 +1,32 @@
+// Floating and sinking — a block floats with just enough of itself under water to displace its own weight.
+page("A5 landscape", "paper")
+
+ro = slider("rho_o", 600, 100, 2500, {label: "\rho_{\text{block}}\ (\mathrm{kg/m^3})", step: 10})
+rf = slider("rho_f", 1000, 700, 1400, {label: "\rho_{\text{fluid}}\ (\mathrm{kg/m^3})", step: 10})
+g = 9.81
+s = 0.1                                   // a 10 cm cube
+V = s^3
+floats = ro < rf
+frac = floats ? ro / rf : 1
+W = ro * V * g
+FB = rf * V * frac * g
+N = floats ? 0 : W - FB
+
+tex("\textbf{Floating and sinking}", (14, 138), {size: 15, anchor: "w"})
+tex("F_B = \rho_{\text{fluid}}\,V_{\text{under}}\,g \qquad \text{floats when } \rho_{\text{block}} < \rho_{\text{fluid}}", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+// the tank: 1 mm on the page = 4 mm in real life
+k = 250
+surf = 96
+bot = 30
+side = s * k
+yb = floats ? surf - frac * side : bot
+rect((60, yb), (side, side), {fill: "#b08850", stroke: "#5c4320"})
+rect((20, bot), (96, surf - bot), {fill: "#7fb3e6", opacity: clamp(0.25 + (rf - 700) / 1500, 0.25, 0.6)})
+line((20, 112), (20, bot), (116, bot), (116, 112), {width: 0.5})
+tex(floats ? fmt(frac * 100, 0) + "\% \text{ under water}" : "\text{sinks to the bottom}", (85, 118), {size: 9})
+
+// the forces on the block
+fbd((160, 72), [{F: (0, -W), label: "\vec F_g"}, {F: (0, FB), label: "\vec F_B", at: (-1.3, 0)}, {F: (0, N), label: "\vec F_N", at: (1.3, 0)}], {box: 8, scale: 26 / W, net: true, title: "\text{the block}"})
+tex("F_g = " + fmt(W, 2) + "\,\mathrm{N}, \quad F_B = " + fmt(FB, 2) + "\,\mathrm{N}", (160, 22), {size: 8.5})
+tex("\text{the pressure under the block is higher than above it: that difference is the buoyant force}", (105, 12), {size: 7.5, color: "#666"})

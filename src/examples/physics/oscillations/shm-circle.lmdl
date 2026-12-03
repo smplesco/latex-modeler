@@ -1,0 +1,51 @@
+// Simple harmonic motion — the shadow of a point going round a circle; position, velocity and acceleration are all sinusoids.
+page("A5 landscape", "paper")
+duration(8)
+
+A = slider("A", 1, 0.2, 1.5, {label: "A\ (\mathrm{m})", step: 0.01})
+w = slider("omega", 1.6, 0.5, 3, {label: "\omega\ (\mathrm{rad/s})", step: 0.01})
+m = 1
+k = m * w^2
+
+tex("\textbf{Simple harmonic motion}", (14, 138), {size: 15, anchor: "w"})
+tex("x = A\cos\omega t, \quad v = -A\omega\sin\omega t, \quad a = -\omega^2 x", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+x = A * cos(w * t)
+v = -A * w * sin(w * t)
+acc = -w^2 * x
+c = (44, 84)
+sc = 20                                   // mm per metre
+circle(c, sc * A, {dash: 0.8, width: 0.2, color: "#9aa1aa"})
+P = c + sc * A * (cos(w * t), sin(w * t))
+line(c, P, {width: 0.25, color: "#888"})
+dot(P, {r: 1.5, color: "#8a4fd6"})
+arc(c, 6, 0, (w * t) % (2 * pi), {width: 0.2, color: "#8a4fd6"})
+tex("\omega t", c + (8, 3), {size: 7.5, color: "#8a4fd6", anchor: "w"})
+
+// the shadow: a block on a spring moving along the line below
+yl = 44
+line(c + (-36, 0) * 1, c + (36, 0), {dash: 0.5, width: 0.15, color: "#ccc"})
+line((P.x, P.y), (P.x, yl + 6), {dash: 0.7, width: 0.2, color: "#8a4fd6"})
+rect((6, yl - 2), (3, 14), {fill: "#cfd5dc"})
+line((9, yl - 2), (82, yl - 2), {width: 0.3})
+spring((9, yl + 3), (c.x + sc * x - 4, yl + 3), {coils: 9, r: 2, width: 0.25})
+rect((c.x + sc * x - 4, yl - 2), (8, 8), {fill: "#2b6cb0", stroke: "#1d4f86"})
+if abs(v) > 0.02 { arrow((c.x + sc * x, yl + 9), (c.x + sc * x + 5 * v, yl + 9), {color: "#2e9e5b", width: 0.35}) }
+if abs(acc) > 0.02 { arrow((c.x + sc * x, yl - 5), (c.x + sc * x + 2.5 * acc, yl - 5), {color: "#d64545", width: 0.35}) }
+
+// energy swaps between kinetic and elastic, the total stays put
+energybars((12, 14), [{name: "K", value: m * v^2 / 2, color: "#1f6fd1"}, {name: "U", value: k * x^2 / 2, color: "#e08a1e"}], {size: (26, 18), max: k * A^2 / 2, values: false, total: true})
+
+// the three graphs
+T = 2 * pi / w
+G1 = frame2d((106, 92), (84, 22), (0, 8), (-1.6, 1.6), {xlabel: "t", ylabel: "x", labelSize: 6, ticks: false})
+fplot(G1, s => A * cos(w * s), {color: "#2b6cb0"})
+dot(G1.map((t, x)), {r: 0.8, color: "#d64545"})
+G2 = frame2d((106, 58), (84, 22), (0, 8), (-5, 5), {xlabel: "t", ylabel: "v", labelSize: 6, ticks: false})
+fplot(G2, s => -A * w * sin(w * s), {color: "#2e9e5b"})
+dot(G2.map((t, v)), {r: 0.8, color: "#d64545"})
+G3 = frame2d((106, 24), (84, 22), (0, 8), (-14, 14), {xlabel: "t", ylabel: "a", labelSize: 6, ticks: false})
+fplot(G3, s => -w^2 * A * cos(w * s), {color: "#d64545"})
+dot(G3.map((t, acc)), {r: 0.8, color: "#d64545"})
+tex("T = \frac{2\pi}{\omega} = " + fmt(T, 2) + "\,\mathrm{s}", (196, 128), {size: 9, anchor: "e"})
+tex("\text{} a \text{ always points back to the centre}", (148, 12), {size: 7.5, color: "#666"})

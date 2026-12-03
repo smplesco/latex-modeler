@@ -1,0 +1,31 @@
+// Falling with air resistance — drag grows with speed until it balances the weight: terminal velocity.
+page("A5 landscape", "paper")
+duration(10)
+
+m = slider("m", 0.5, 0.05, 2, {label: "m\ (\mathrm{kg})", step: 0.01})
+kd = slider("k", 0.05, 0.005, 0.3, {label: "k\ (\mathrm{kg/m})", step: 0.005})
+g = 9.81
+
+tex("\textbf{Falling with air resistance}", (14, 138), {size: 15, anchor: "w"})
+tex("m\frac{dv}{dt} = mg - kv^2, \qquad v_{\text{terminal}} = \sqrt{\frac{mg}{k}}", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+// state: (distance fallen, speed), downwards positive
+f(s, y) = (y.y, g - kd / m * y.y^2)
+st = odeat(f, (0, 0), t, {dt: 0.01})
+v = st.y
+vt = sqrt(m * g / kd)
+drag = kd * v^2
+
+// free-body diagram right now: the weight stays, the drag grows
+r = fbd((44, 70), [{F: (0, -m * g), label: "\vec F_g = m\vec g"}, {F: (0, drag), label: "\vec F_{\text{drag}}"}], {scale: 30 / (m * g), net: true, title: "\text{the falling ball at } t = " + fmt(t, 1) + "\,\mathrm{s}"})
+tex("a = " + fmt(g - kd / m * v^2, 2) + "\,\mathrm{m/s^2}", (44, 20), {size: 9})
+
+// speed against time, approaching the terminal speed
+ys = ode(f, (0, 0), 10, {n: 400})
+F = frame2d((96, 22), (92, 86), (0, 10), (0, max(vt * 1.15, 1)), {xlabel: "t\ (\mathrm{s})", ylabel: "v\ (\mathrm{m/s})", labelSize: 7})
+line(map(ys, (y, i) => F.map((i * 10 / 400, y.y))), {color: "#2b6cb0", width: 0.45})
+fplot(F, s => g * s, {color: "#aab2bd", dash: 0.8, width: 0.25})
+line(F.map((0, vt)), F.map((10, vt)), {dash: 0.9, color: "#d64545", width: 0.25})
+tex("v_{\text{terminal}} = " + fmt(vt, 1) + "\,\mathrm{m/s}", F.map((10, vt)) + (0, 2.5), {size: 8, anchor: "se", color: "#d64545"})
+tex("\text{no air: } v = gt", F.map((1.5, min(g * 1.5, vt * 1.1))) + (2, 0), {size: 7, anchor: "w", color: "#8a929c"})
+dot(F.map((t, v)), {r: 1, color: "#d64545"})

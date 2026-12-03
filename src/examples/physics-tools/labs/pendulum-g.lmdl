@@ -1,0 +1,56 @@
+// Lab: g from a pendulum — three timed trials per length, averaged with half-range uncertainties; T² against L is a line of gradient 4π²/g.
+page("A4", "paper")
+duration(6)
+
+rt = slider("rt", 0.15, 0.02, 0.4, {label: "\text{reaction time } \Delta t\ (\mathrm{s})", step: 0.01})
+ten = toggle("ten", 1, {label: "\text{time 10 swings, not 1}"})
+seed = slider("seed", 1, 1, 30, {label: "\text{run the experiment again}", step: 1})
+gt = 9.81
+k = ten ? 10 : 1
+Ls = [0.20, 0.35, 0.50, 0.65, 0.80, 0.95, 1.10]
+dL = 0.005
+tf(L) = k * 2 * pi * sqrt(L / gt)                 // the time on the stopwatch
+trials = map([0, 1, 2], j => measure(tf, Ls, {dy: rt, noise: 0.8, seed: 7 * seed + j}))
+times(i) = map(trials, tr => tr[i].y)
+Tm(i) = mean(times(i)) / k
+dT(i) = max((max(times(i)) - min(times(i))) / 2, rt) / k
+n = len(Ls)
+data = map(range(n), i => (Ls[i], Tm(i)^2, dL, 2 * Tm(i) * dT(i)))
+
+tex("\textbf{Lab: measuring } g \textbf{ with a pendulum}", (105, 281), {size: 19})
+tex("T = 2\pi\sqrt{\frac{L}{g}} \;\Rightarrow\; T^2 = \frac{4\pi^2}{g}\,L", (105, 268), {size: 12})
+line((20, 260), (190, 260), {width: 0.3})
+tex("\begin{array}{l}\text{Method: for each length, time the swing three times with a stopwatch.} \\ \text{Uncertainty: half the range of the three times, but never less than your reaction time.} \\ \text{Timing ten swings and dividing by ten makes the uncertainty in } T \text{ ten times smaller.}\end{array}", (20, 249), {size: 8.5, anchor: "w"})
+
+// the data table
+hd = ["L\ (\mathrm{m})", "t_1\ (\mathrm{s})", "t_2\ (\mathrm{s})", "t_3\ (\mathrm{s})", "T\ (\mathrm{s})", "\Delta T\ (\mathrm{s})", "T^2\ (\mathrm{s^2})", "\Delta T^2\ (\mathrm{s^2})"]
+rows = map(range(n), i => [fmt(Ls[i], 2), fmt(times(i)[0], 2), fmt(times(i)[1], 2), fmt(times(i)[2], 2), fmt(Tm(i), 3), fmt(dT(i), 3), fmt(Tm(i)^2, 3), fmt(2 * Tm(i) * dT(i), 3)])
+table((20, 238), rows, {head: hd, w: [18, 20, 20, 20, 22, 22, 24, 24], h: 5.6, size: 8})
+tex("\Delta L = \pm 0.005\,\mathrm{m} \text{ (a metre rule)}", (20, 188), {size: 7.5, anchor: "w", color: "#666"})
+
+// the graph, with error bars, the best line and the steepest and shallowest lines through every bar
+G = frame2d((30, 76), (100, 96), (0, 1.25), (0, 5.2), {xlabel: "L\ (\mathrm{m})", ylabel: "T^2\ (\mathrm{s^2})", labelSize: 7.5})
+f = labplot(G, data, {mname: "\text{gradient}", unit: "s^2/m", cname: "\text{intercept}", cunit: "s^2"})
+gm = 4 * pi^2 / f.m
+dg = gm * f.dm / f.m
+
+tex("\text{Results}", (142, 168), {size: 11.5, anchor: "w"})
+tex("\text{gradient} = " + pm(f.m, f.dm, "\mathrm{s^2/m}"), (142, 158), {size: 9, anchor: "w"})
+tex("g = \frac{4\pi^2}{\text{gradient}}", (142, 147), {size: 9, anchor: "w"})
+tex("g = " + pm(gm, dg, "\mathrm{m/s^2}"), (142, 136), {size: 11, anchor: "w", color: "#1f6fd1"})
+tex("\frac{\Delta g}{g} = \frac{\Delta m}{m} = " + fmt(100 * dg / gm, 1) + "\%", (142, 125), {size: 9, anchor: "w"})
+tex("\text{difference from 9.81: }" + fmt(100 * abs(gm - gt) / gt, 1) + "\%", (142, 115), {size: 9, anchor: "w"})
+tex(abs(gm - gt) <= dg ? "\text{9.81 lies inside the uncertainty: agrees}" : "\text{9.81 lies outside the uncertainty}", (142, 106), {size: 8.5, anchor: "w", color: abs(gm - gt) <= dg ? "#2e9e5b" : "#d64545"})
+tex("\text{intercept} = " + pm(f.b, f.db, "\mathrm{s^2}"), (142, 94), {size: 8, anchor: "w", color: "#666"})
+tex("\text{(it should be zero: is it, within its uncertainty?)}", (142, 88), {size: 7, anchor: "w", color: "#666"})
+
+// a pendulum swinging, for the feel of it
+piv = (168, 76)
+Lp = 30
+sw = 0.25 * cos(2 * pi * t / 1.4)
+line((158, 76), (178, 76), {width: 0.6})
+line(piv, piv + Lp * (sin(sw), -cos(sw)), {width: 0.3})
+dot(piv + Lp * (sin(sw), -cos(sw)), {r: 2.2, color: "#2b6cb0"})
+
+line((20, 36), (190, 36), {width: 0.2, color: "#b8bec6"})
+tex("\begin{array}{l}\text{Dashed lines: the steepest and shallowest straight lines that pass through every error bar.} \\ \text{Their gradients give the uncertainty in the gradient: } \Delta m = \tfrac12(m_{\max} - m_{\min}). \\ \text{Change the reaction time or the seed, or switch off ten swings, and watch the uncertainty grow.}\end{array}", (20, 26), {size: 8, anchor: "w", color: "#555"})

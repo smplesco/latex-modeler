@@ -1,0 +1,35 @@
+// Lab: g from a video of a falling ball — paste (t, d) readings from a video-analysis app as CSV; d against t² is a line of gradient g/2.
+page("A4", "paper")
+
+// ---- paste your own data between the quotes: one "time, distance fallen" pair per line (a header line is fine)
+readings = csv("t (s),d (m)\n0.0000,0.0002\n0.0333,0.0073\n0.0667,0.0199\n0.1000,0.0504\n0.1333,0.0907\n0.1667,0.1376\n0.2000,0.2020\n0.2333,0.2630\n0.2667,0.3484\n0.3000,0.4377\n0.3333,0.5408\n0.3667,0.6574\n0.4000,0.7841\n0.4333,0.9208\n0.4667,1.0681\n0.5000,1.2327")
+dd = slider("dd", 4, 1, 10, {label: "\Delta d \text{ per reading } (\mathrm{mm})", step: 0.5})
+
+data = map(filter(readings, p => p.x > 0), p => (p.x^2, p.y, 0, dd / 1000))
+
+tex("\textbf{Lab: free fall from a video}", (105, 281), {size: 19})
+tex("d = \tfrac12 g t^2 \;\Rightarrow\; d \text{ against } t^2 \text{ is a straight line of gradient } \tfrac12 g", (105, 268), {size: 11.5})
+line((20, 260), (190, 260), {width: 0.3})
+tex("\begin{array}{l}\text{The readings below came from a 30 frames-per-second video of a dropped ball.} \ \text{Paste your own CSV in the code in place of them: the table, the graphs and } g \text{ all follow.}\end{array}", (20, 251), {size: 8.5, anchor: "w"})
+
+table((20, 240), map(readings, p => [fmt(p.x, 4), fmt(p.y, 4), fmt(p.x^2, 4)]), {head: ["t\ (\mathrm{s})", "d\ (\mathrm{m})", "t^2\ (\mathrm{s^2})"], w: [20, 20, 22], h: 4.9, size: 7.5})
+
+// distance against time: a parabola
+A = frame2d((106, 196), (84, 46), (0, 0.55), (0, 1.3), {xlabel: "t\ (\mathrm{s})", ylabel: "d\ (\mathrm{m})", labelSize: 7})
+labplot(A, map(readings, p => (p.x, p.y)), {fit: false})
+tex("\text{a curve: hard to read } g \text{ from}", (148, 186), {size: 7.5, color: "#666"})
+
+// distance against time squared: a straight line
+B = frame2d((106, 104), (84, 66), (0, 0.27), (0, 1.3), {xlabel: "t^2\ (\mathrm{s^2})", ylabel: "d\ (\mathrm{m})", labelSize: 7})
+f = labplot(B, data, {mname: "\text{gradient}", unit: "m/s^2", cname: "\text{intercept}", cunit: "m"})
+gm = 2 * f.m
+dg = 2 * f.dm
+
+tex("\text{Results}", (20, 150), {size: 11.5, anchor: "w"})
+tex("\text{gradient} = \tfrac12 g = " + pm(f.m, f.dm, "\mathrm{m/s^2}"), (20, 140), {size: 9, anchor: "w"})
+tex("g = " + pm(gm, dg, "\mathrm{m/s^2}"), (20, 129), {size: 11, anchor: "w", color: "#1f6fd1"})
+tex("\text{difference from 9.81: }" + fmt(100 * abs(gm - 9.81) / 9.81, 1) + "\%", (20, 119), {size: 8.5, anchor: "w"})
+tex("r^2 = " + fmt(fit(data).r2, 5), (20, 111), {size: 8.5, anchor: "w", color: "#666"})
+
+line((20, 36), (190, 36), {width: 0.2, color: "#b8bec6"})
+tex("\begin{array}{l}\text{csv() reads comma-, tab- or semicolon-separated numbers and skips header lines.} \ \text{Spreadsheet columns can be picked with } \mathtt{csv(text, \{cols: [0, 2]\})}.\end{array}", (20, 27), {size: 8, anchor: "w", color: "#555"})

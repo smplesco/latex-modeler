@@ -1,0 +1,43 @@
+// Escape velocity — launch sideways from a planet's surface: too slow and it falls back, faster and it orbits, past escape speed it never returns.
+page("A5 landscape", "paper")
+duration(16)
+
+f = slider("f", 0.85, 0.5, 1.2, {label: "v_0 / v_{\text{esc}}", step: 0.01})
+GM = 1
+r0 = 1                                    // the planet's radius
+v0 = f * sqrt(2 * GM / r0)
+Lm = r0 * v0                              // angular momentum per kilogram
+En = v0^2 / 2 - GM / r0                   // energy per kilogram
+
+tex("\textbf{Escape velocity}", (14, 138), {size: 15, anchor: "w"})
+tex("E = \tfrac12 mv^2 - \frac{GMm}{r}, \qquad v_{\text{esc}} = \sqrt{\frac{2GM}{R}} \quad (E = 0)", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+// the flight, worked out in polar form: state (r, dr/dt, angle)
+acc(s, y) = (y.y, Lm^2 / y.x^3 - GM / y.x^2, Lm / y.x^2)
+path = ode(acc, (r0, 0, 0), 16, {n: 800})
+crash = min(map(range(1, len(path)), i => path[i].x < r0 * 0.999 ? i : 9999))
+keep = filter(path, (p, i) => i < crash && p.x < 5)
+now = path[min(floor(t * 50), crash - 1, len(path) - 1)]
+
+// the potential well: depth −GM/r, with the path drawn on it
+B = frame3d((62, 64), 100, (-5, 5), (-5, 5), (-1.1, 0.05), {style: "none", zscale: 0.55})
+psurf(B, (u, w) => (u * cos(w), u * sin(w), -GM / u), (r0, 5), (0, 2 * pi), {colormap: "ocean", opacity: 0.45, n: 40})
+psurf(B, (u, w) => (u * cos(w), u * sin(w), -GM / r0), (0, r0), (0, 2 * pi), {colormap: "warm", n: 12})
+onwell(p) = B.map((p.x * cos(p.z), p.x * sin(p.z), -GM / p.x + 0.01))
+if len(keep) > 1 { line(map(keep, onwell), {color: "#d64545", width: 0.45}) }
+if now.x < 5 { dot(onwell(now), {r: 1.4, color: "#d64545"}) }
+tex("\text{orbit the view: the well is } -\frac{GM}{r}", (62, 16), {size: 7.5, color: "#666"})
+
+// energy per kilogram against distance: the gap up to the total line is the kinetic energy
+G = frame2d((122, 30), (66, 82), (0, 6), (-1.15, 0.5), {xlabel: "r / R", ylabel: "E/m", labelSize: 6.5, ticks: false})
+region(G, (x, y) => x < r0, {fill: "#c9ced6", opacity: 0.5})
+fplot(G, r => -GM / r, {from: r0, color: "#1f6fd1"})
+line(G.map((0, En)), G.map((6, En)), {color: "#8a4fd6", width: 0.35})
+tex("E", G.map((6, En)) + (1.5, 0), {size: 8.5, anchor: "w", color: "#8a4fd6"})
+if now.x < 6 {
+  arrow(G.map((now.x, -GM / now.x)), G.map((now.x, En)), {color: "#2e9e5b", width: 0.35})
+  tex("K", G.map((now.x, (En - GM / now.x) / 2)) + (1.5, 0), {size: 8, anchor: "w", color: "#2e9e5b"})
+  dot(G.map((now.x, -GM / now.x)), {r: 1, color: "#d64545"})
+}
+msg = crash < 9999 ? "\text{too slow: it falls back and hits the surface}" : En < 0 ? "E < 0: \text{ bound, it keeps coming back}" : "E \ge 0: \text{ it escapes and never returns}"
+tex(msg, (155, 18), {size: 8, color: En < 0 ? "#1f6fd1" : "#d64545"})

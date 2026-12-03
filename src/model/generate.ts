@@ -10,6 +10,7 @@ import { cmapHex } from '../geom/colormap';
 import { niceTicks } from '../geom/ticks';
 import { integrate, limitOf, seriesSum, productOf, identify } from './calculus';
 import { antiderivative } from './antideriv';
+import { recognizeLaw, lawPage } from './lawpage';
 
 export interface ModelResult { ok: boolean; kind?: string; title?: string; detected?: string; code?: string; warnings: string[]; error?: string }
 
@@ -152,6 +153,13 @@ export function autoModel(latex: string): ModelResult {
   for (const s of stmts) { const d = asDomain(s); if (d) { if (d.name) domains[d.name] = d.range; continue; } main.push(s); }
   if (!main.length) return { ok: false, warnings, error: 'only a domain was given — add the equation itself' };
   const inputTex = latex.trim().replace(/^\$+|\$+$/g, '');
+  // a physics law (in any of its rearranged forms) gets a page with sliders, a scene, a graph, a free-body diagram and a lab
+  if (main.length === 1 && !Object.keys(domains).length) {
+    try {
+      const law = recognizeLaw(latex);
+      if (law) return { ok: true, kind: 'law', title: law.law.name, detected: `physics law (${law.law.topic.toLowerCase()}), solved for ${law.target.replace(/_/g, '')}`, code: lawPage(law, latex), warnings };
+    } catch { /* not a law we know: model it as maths */ }
+  }
   try {
     return build(main, { input: latex, inputTex, params: [], ptex: new Map(), domains, warnings });
   } catch (e: any) {
