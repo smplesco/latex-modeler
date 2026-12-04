@@ -20,6 +20,7 @@ export const FOLDER_INFO: Folder[] = [
   { id: 'calculus', label: 'Calculus', section: 'maths', blurb: 'Riemann sums, solids of revolution, Taylor series' },
   { id: 'linear-algebra', label: 'Linear algebra', section: 'maths', blurb: 'matrices as maps, cross products' },
   { id: 'interactive', label: 'Sliders & decks', section: 'maths', blurb: 'pages you drag and present' },
+  { id: 'steps', label: 'Equations that move', section: 'maths', blurb: 'worked solutions where each line turns into the next' },
   { id: 'motion', label: 'Motion', section: 'physics', blurb: 'velocity and acceleration, projectiles, relative velocity, drag' },
   { id: 'forces', label: 'Forces', section: 'physics', blurb: "Newton's laws, friction, slopes, pulleys, circular motion" },
   { id: 'energy', label: 'Work & energy', section: 'physics', blurb: 'kinetic and potential energy, work, power, efficiency' },
@@ -36,6 +37,7 @@ export const FOLDER_INFO: Folder[] = [
   { id: 'quantum', label: 'Quantum & nuclear', section: 'physics', blurb: 'photons, energy levels, decay, binding energy' },
   { id: 'free-body', label: 'Free-body diagrams', section: 'tools', blurb: 'forces and energy bars at a glance' },
   { id: 'labs', label: 'Labs', section: 'tools', blurb: 'readings with uncertainties, error bars, best and worst lines' },
+  { id: 'simulation', label: 'Physics engine', section: 'tools', blurb: 'rigid bodies with friction, bounce, ropes, pulleys and springs' },
 ];
 export const FOLDERS: [string, string][] = FOLDER_INFO.map(f => [f.id, f.label]);
 const TEMPLATE_ORDER = ['blank', 'notes', 'chalkboard', 'slides', 'deck', 'blueprint', 'poster', 'worksheet', 'figure'];

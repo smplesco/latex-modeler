@@ -123,6 +123,8 @@ tex("z = \sin x \cos y", (105, 255), {size: 16})</code></pre>
 <p>So a long expression should be broken after an operator, not before it. A line that starts with <code>+</code> is an error, and one that starts with <code>-</code> starts a new statement.</p>
 <h3>Numbers</h3>
 <p>Decimal numbers with an optional fraction and exponent: <code>12</code>, <code>3.5</code>, <code>.5</code>, <code>1e-3</code>, <code>2.5E+4</code>. A number can't end in a dot, and <code>0..5</code> reads as <code>0</code>, <code>..</code>, <code>5</code>.</p>
+<h3>Quantities</h3>
+<p>A number followed on the same line by unit names is a quantity: <code>9.81 m/s^2</code>, <code>90 km/h</code>, <code>2 kg m^2</code>, <code>5 mA</code>. The units are read up to the first name that isn't one; <code>*</code> or a space multiplies, <code>/</code> divides and <code>^</code> raises to a whole power. SI units take the usual prefixes (<code>km</code>, <code>mA</code>, <code>MeV</code>, <code>kohm</code>); <code>min h day yr ft inch mi mph lb atm bar cal kWh ly AU eV L deg rev rpm</code> are also known. A name directly followed by <code>(</code> is a call, not a unit. Before this rule a number followed by a name was an error, so no older page changes meaning.</p>
 <h3>Strings</h3>
 <p>Strings are written in double quotes and may span lines. They are <strong>raw</strong>: a backslash is kept as it is, so LaTeX needs no escaping (<code>"\frac{a}{b}"</code>). The only escape is <code>\"</code>, which puts a double quote in the string. A consequence is that a string can't end in a backslash.</p>
 <h3>Names and keywords</h3>
@@ -351,11 +353,37 @@ primary    = NUMBER | STRING | "true" | "false" | NAME
 </tbody></table>
 <p>Control names must be unique within a page. The values a reader sets are kept by the application, not in the file.</p>
 
+<h3>Units</h3>
+<p>A quantity keeps its value in SI and its dimension. <code>+</code>, <code>-</code>, comparisons and <code>%</code> need the same dimension on both sides and are an error otherwise; <code>*</code>, <code>/</code> and <code>^</code> combine them, and a result with no dimension is a plain number (so <code>sin(30 deg)</code> works). Results are shown in named units where one fits (N, J, W, Pa, V, &#937; &#8230;). Drawing takes plain numbers.</p>
+<table><tbody>
+  <tr><td class="sig"><code>to(q, unit)</code></td><td>The same quantity, shown in another unit of the same dimension, such as <code>to(v, "km/h")</code></td></tr>
+  <tr><td class="sig"><code>value(q)</code>, <code>value(q, unit)</code></td><td>The plain number in the unit <code>q</code> is shown in, or in the given one</td></tr>
+  <tr><td class="sig"><code>unit(q)</code>, <code>dimension(q)</code></td><td>The unit it is shown in, as text, and a description such as <code>"a speed"</code></td></tr>
+  <tr><td class="sig"><code>quantity(v, unit)</code></td><td>A quantity from a number and a unit written as text</td></tr>
+</tbody></table>
+<p><code>sqrt</code>, <code>abs</code>, <code>min</code>, <code>max</code> and <code>fmt</code> accept quantities; <code>fmt</code> gives LaTeX with the unit.</p>
+
+<h3>Equations that move</h3>
+<table><tbody>
+  <tr><td class="sig"><code>steps(list, p, {each, at, hold, size, anchor, color, why, whySize})</code></td><td>Shows one LaTeX string of <code>list</code> at <code>p</code> and turns it into the next along the timeline: every <code>each</code> seconds (2), after holding for the fraction <code>hold</code> (0.45), starting at time <code>at</code> (0). Matching symbols slide and the rest fade. An item may be <code>{tex, why}</code>; the reason is written under the formula. Gives the index of the step shown.</td></tr>
+</tbody></table>
+
 <h3>Simulation</h3>
 <table><tbody>
   <tr><td class="sig"><code>ode(f, y0, t1, {t0, n})</code></td><td>Solves <code>y' = f(t, y)</code> from <code>t0</code> (0) to <code>t1</code> with the classic Runge–Kutta method in <code>n</code> steps (400). <code>y</code> is a number or a vector. Gives the list of <code>n + 1</code> states.</td></tr>
   <tr><td class="sig"><code>odeat(f, y0, t, {t0, dt})</code></td><td>The state at time <code>t</code>, with steps of <code>dt</code> (0.01). <code>odeat(f, y0, t)</code> follows the timeline.</td></tr>
 </tbody></table>
+<p><strong>Rigid bodies.</strong> <code>W = world({g, until, dt, iters, origin, scale})</code> makes a 2D world in metres, with gravity <code>g</code> (9.81) and simulated up to time <code>until</code>; <code>origin</code> (mm on the page) and <code>scale</code> (mm per metre) place it on the page. Its members:</p>
+<table><tbody>
+  <tr><td class="sig"><code>W.ground(y, {from, to})</code>, <code>W.track(points)</code>, <code>W.wall(x, {from, to})</code></td><td>Fixed surfaces; each takes <code>friction</code>, <code>bounce</code>, <code>fill</code>, <code>depth</code>, <code>color</code></td></tr>
+  <tr><td class="sig"><code>W.box(p, size, opts)</code>, <code>W.ball(p, r, opts)</code></td><td>A block or a ball, with <code>mass</code>, <code>angle</code>, <code>v</code>, <code>spin</code>, <code>friction</code>, <code>bounce</code>, <code>fixed</code>, <code>color</code>, <code>label</code>; a ball's <code>kind</code> is <code>"solid"</code>, <code>"disc"</code>, <code>"hoop"</code> or <code>"shell"</code>. Gives the body.</td></tr>
+  <tr><td class="sig"><code>W.rope(a, b)</code>, <code>W.rod(a, b)</code>, <code>W.spring(a, b, {k, rest, damping})</code></td><td>Join two bodies, or a body and a fixed point (a vector); <code>at</code> and <code>at2</code> are anchors on the bodies, <code>len</code> the length</td></tr>
+  <tr><td class="sig"><code>W.pin(b, p)</code>, <code>W.pulley(a, b, p, {r, len})</code>, <code>W.push(b, F, {from, to})</code></td><td>A pivot at <code>p</code>; a rope from <code>a</code> over a pulley at <code>p</code> to <code>b</code>; a steady force</td></tr>
+  <tr><td class="sig"><code>S = W.at(t)</code>, <code>W.draw(t)</code>, <code>W.map(p)</code>, <code>W.reach(b, d)</code></td><td>The state at time <code>t</code>; a picture of it; the page point for a world point; the first time a body is <code>d</code> from where it started</td></tr>
+  <tr><td class="sig"><code>S.pos(b)</code>, <code>S.vel(b)</code>, <code>S.speed(b)</code>, <code>S.angle(b)</code>, <code>S.spin(b)</code>, <code>S.page(b)</code></td><td>Where a body is and how it moves</td></tr>
+  <tr><td class="sig"><code>S.forces(b)</code>, <code>S.force(b, kind)</code>, <code>S.K(b)</code>, <code>S.U(b)</code>, <code>S.Us()</code>, <code>S.E</code></td><td>The forces on a body as a list for <code>fbd</code>; the largest of one kind; kinetic, gravitational and spring energy (the whole world when no body is given)</td></tr>
+</tbody></table>
+<p>The same world always gives the same motion: a conforming application simulates it once and may reuse the result for any time.</p>
 
 <h3>Physics and lab data</h3>
 <p>Data points for these functions are <code>(x, y)</code>, <code>(x, y, &#177;y)</code> or <code>(x, y, &#177;x, &#177;y)</code>.</p>

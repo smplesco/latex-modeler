@@ -9,6 +9,8 @@ import { joinInk, splitInk } from '../src/inkfile';
 import { importTikZ } from '../src/import/tikz';
 import { runHandTests } from './hand';
 import { LAWS } from '../src/model/laws';
+import { lawUnitProblems } from '../src/model/lawpage';
+import { tracesOf } from '../src/ui/audio';
 import { recognizeLaw, lawPage } from '../src/model/lawpage';
 
 const EXTRA = [
@@ -119,6 +121,69 @@ for (const f of walk('src/examples')) {
     console.log(`✓ extremes  ${ctls.length} controls  ${f.replace('src/', '')}`);
   } catch (e: any) { fail++; console.log(`✗ extremes ${f}: line ${e.line}: ${e.message}`); }
 }
+// the physics engine agrees with the textbook
+{
+  const check = (name: string, src: string, want: number, tol: number) => {
+    n++; let got = NaN;
+    try { got = Number(runProgram(src, 0, { measure: () => 10 }).out[0].text); } catch (e: any) { console.log('  ' + e.message); }
+    if (!(Math.abs(got - want) <= tol)) { fail++; console.log(`✗ engine    ${name}: got ${got}, expected ${want}`); } else console.log(`✓ engine    ${name}`);
+  };
+  const slope = (fr: number, body: string) => `W = world({until: 3})\nth = rad(30)\nW.track([(0, 0), (10 * cos(th), -10 * sin(th))], {friction: ${fr}})\n${body}`;
+  check('sliding with friction: a = g(sin θ − μ cos θ)', slope(0.2, 'b = W.box((0.15 * sin(th) + 0.5 * cos(th), 0.15 * cos(th) - 0.5 * sin(th) + 0.001), (0.4, 0.3), {angle: -th, mass: 2, friction: 0.2})\nprint(norm(W.at(2).vel(b)) - norm(W.at(1).vel(b)))'), 9.81 * (0.5 - 0.2 * Math.cos(Math.PI / 6)), 0.01);
+  check('kinetic friction force = μN', slope(0.2, 'b = W.box((0.15 * sin(th) + 0.5 * cos(th), 0.15 * cos(th) - 0.5 * sin(th) + 0.001), (0.4, 0.3), {angle: -th, mass: 2, friction: 0.2})\nprint(W.at(1.5).force(b, "friction"))'), 0.2 * 2 * 9.81 * Math.cos(Math.PI / 6), 0.02);
+  for (const [k, c] of [['solid', 0.4], ['disc', 0.5], ['hoop', 1]] as const)
+    check(`rolling ${k}: a = g sin θ / (1 + ${c})`, slope(1, `b = W.ball((0.2 * sin(th) + 0.3, 0.2 * cos(th) - 0.3 * tan(th)), 0.2, {kind: "${k}"})\nprint(norm(W.at(2).vel(b)) - norm(W.at(1).vel(b)))`), 9.81 * 0.5 / (1 + c), 0.01);
+  check('Atwood: a = (m₂ − m₁)g/(m₁ + m₂)', 'W = world({until: 2})\na1 = W.box((-0.3, 0), (0.2, 0.2), {mass: 2})\na2 = W.box((0.3, 0), (0.2, 0.2), {mass: 3})\nW.pulley(a1, a2, (0, 2), {r: 0.3})\nprint((W.at(1).vel(a2).y - W.at(0.5).vel(a2).y) / 0.5)', -9.81 / 5, 0.01);
+  check('Atwood: tension', 'W = world({until: 2})\na1 = W.box((-0.3, 0), (0.2, 0.2), {mass: 2})\na2 = W.box((0.3, 0), (0.2, 0.2), {mass: 3})\nW.pulley(a1, a2, (0, 2), {r: 0.3})\nprint(W.at(1).force(a1, "tension"))', 2 * 2 * 3 * 9.81 / 5, 0.05);
+  check('elastic collision of equal masses swaps velocities', 'W = world({until: 3})\nW.ground(0, {friction: 0})\np = W.box((0, 0.15), (0.3, 0.3), {v: (2, 0), bounce: 1, friction: 0})\nq = W.box((1, 0.15), (0.3, 0.3), {bounce: 1, friction: 0})\nprint(W.at(2).vel(q).x)', 2, 0.01);
+  check('a stack of six boxes rests: normal force on the bottom = 6mg', 'W = world({until: 4})\nW.ground(0)\nbs = map(range(6), i => W.box((0, 0.1 + 0.2 * i), (0.4, 0.2), {mass: 1}))\nprint(W.at(4).force(bs[0], "normal"))', 6 * 9.81, 0.1);
+  check('spring period 2π√(m/k)', 'W = world({until: 4})\nW.ground(0, {friction: 0})\nb = W.box((1.2, 0.1), (0.2, 0.2), {mass: 0.5, friction: 0})\nW.spring((0, 0.1), b, {k: 20, rest: 1})\nprint(W.reach(b, 0.2) * 2)', Math.PI * Math.sqrt(0.5 / 20), 0.02);
+}
+// units in the language, in typed laws, and in every built-in law
+{
+  const check = (name: string, ok: boolean) => { n++; if (!ok) { fail++; console.log('✗ units     ' + name); } else console.log('✓ units     ' + name); };
+  const out = (src: string) => { try { return runProgram(src, 0, { measure: () => 10 }).out.map((o: any) => o.text).join(' | '); } catch (e: any) { return 'ERROR ' + e.message; } };
+  check('quantities multiply into named units', out('print(2 kg * 9.81 m/s^2)') === '19.62 N');
+  check('conversion: 90 km/h is 25 m/s', out('v = 90 km/h\nprint(to(v, "m/s"), value(v, "m/s"))') === '25 m/s 25');
+  check('adding a length to a time is an error', /can't add 3 m \(a length\) and 2 s \(a time\)/.test(out('print(3 m + 2 s)')));
+  check('a ratio of the same units is a plain number', out('print(3 m / 50 cm)') === '6');
+  check('sqrt halves the units: 2π√(L/g) is a time', /^1\.79428 s$/.test(out('print(2 * pi * sqrt(0.8 m / (9.81 m/s^2)))')));
+  check('degrees are an angle: sin(30 deg)', out('print(sin(30 deg))') === '0.5');
+  check('prefixes: 5 mA × 2 kohm = 10 V', out('print(5 mA * 2 kohm)') === '10 V');
+  check('drawing needs plain numbers, with a hint', /value\(x\)/.test(out('x = 3 m\ndot((x, 1))')));
+  check('names that are units still work as variables', out('m = 2\ng = 9.81\ns = m * g\nprint(s)') === '19.62');
+  const bad = LAWS.map(l => [l.id, lawUnitProblems(l)] as const).filter(([, p]) => p.length);
+  check(`every built-in law balances its units (${LAWS.length} laws)`, bad.length === 0);
+  for (const [id, p] of bad) console.log(`    ${id}: ${p.join('; ')}`);
+  const g1: any = autoModel('T = 2\\pi\\sqrt{L/g}, L = 80\\,\\mathrm{cm}');
+  check('a typed law takes given values with units (80 cm → 0.8 m)', g1.ok && g1.kind === 'law' && /L = slider\("L", 0\.8,/.test(g1.code));
+  const g2: any = autoModel('T = 2\\pi\\sqrt{L/g}, L = 3\\,\\mathrm{s}');
+  check('a given value in the wrong units is caught', g2.ok && g2.warnings.some((w: string) => /should be a length/.test(w)));
+}
+// worked solutions that move
+{
+  const check = (name: string, ok: boolean) => { n++; if (!ok) { fail++; console.log('✗ steps     ' + name); } else console.log('✓ steps     ' + name); };
+  const kinds = ['3x + 5 = 2x - 7', 'x^2 - 5x + 6 = 0', '2x^2 + 3x - 4 = 0', '\\frac{d}{dx} x^2 \\sin x'].map(s => autoModel(s) as any);
+  check('linear, quadratic and derivative inputs get step-by-step pages', kinds.every(r => r.ok && r.kind === 'steps'));
+  check('the linear steps end at the solution', /x = -12/.test(kinds[0].code));
+  check('the quadratic is factorised when its roots are whole', /factorise/.test(kinds[1].code) && /x = 2 \\quad\\text\{or\}\\quad x = 3/.test(kinds[1].code));
+  check('the product rule is named', /product rule/.test(kinds[3].code));
+  for (const r of kinds) try { for (const t of [0, 3.3, 99]) runProgram(r.code, t, { measure: () => 10 }); } catch (e: any) { check('step page runs: ' + e.message, false); }
+  const idx = (t: number) => runProgram('k = steps(["a", "b", "c"], (100, 100), {each: 2})\nprint(k)', t, { measure: () => 10 }).out[0].text;
+  check('steps(): holds, moves, then holds the last step', idx(0.5) === '0' && idx(1.5) === '1' && idx(2.5) === '1' && idx(9) === '2');
+  const y: any = autoModel('y = \\frac{d}{dx} x^3');
+  check('\\frac{d}{dx} inside an equation is worked out first', y.ok && y.kind === 'graph' && /3 \* x \^ 2|3 \* x\^2|x \^ 2 \* 3/.test(y.code));
+}
+// audio trace: the points of interest it offers
+{
+  const check = (name: string, ok: boolean) => { n++; if (!ok) { fail++; console.log('✗ audio     ' + name); } else console.log('✓ audio     ' + name); };
+  const surf: any = autoModel('z = x e^{-x^2-y^2}');
+  const ts = tracesOf(runProgram(surf.code, 0, { measure: () => 10 }));
+  check('a surface is found and its maximum and minimum are located', ts.length === 1 && ts[0].kind === 'surface' && ts[0].stops.some(s => s.what === 'local maximum' && Math.abs(s.x - Math.SQRT1_2) < 0.01) && ts[0].stops.some(s => s.what === 'local minimum'));
+  const gr: any = autoModel('y = x^3 - 3x');
+  const tg = tracesOf(runProgram(gr.code, 0, { measure: () => 10 }));
+  check('a graph is found with its roots and turning points', tg.length >= 1 && tg[0].stops.filter(s => s.what === 'crosses zero').length === 3 && tg[0].stops.some(s => s.what === 'local maximum' && Math.abs(s.x + 1) < 1e-4));
+}
 // every example folder has a place on the start screen
 {
   const lib = readFileSync('src/library.ts', 'utf8');
@@ -160,7 +225,8 @@ for (const f of walk('src/examples')) {
   const fb = runProgram('r = fbd((50, 50), [{F: (0, -10), label: "F_g"}, {F: (0, 10), label: "F_N"}, {F: (3, 0), label: "F_a"}], {net: true, box: 8})\nprint(r.x, r.y)', 0, M);
   check('fbd: the net force is the vector sum', fb.out[0].text === '3 0');
   check('fbd: one arrow per force plus the net force', fb.prims.filter((p: any) => p.kind === 'arrow').length === 4);
-  check('fbd: forces start at the object', fb.prims.filter((p: any) => p.kind === 'arrow').every((p: any) => p.a[0] === 50 && p.a[1] === 50));
+  check('fbd: forces start at the object', fb.prims.filter((p: any) => p.kind === 'arrow').slice(0, 3).every((p: any) => p.a[0] === 50 && p.a[1] === 50));
+  check('fbd: a net force lying along another force is drawn beside it', (() => { const ar = fb.prims.filter((p: any) => p.kind === 'arrow'); return Math.hypot(ar[3].a[0] - 50, ar[3].a[1] - 50) > 1; })());
   const tilt = runProgram('r = fbd((0, 0), [{F: (0, -10)}], {axes: rad(30)})\nprint(fmt(r.along, 3), fmt(r.perp, 3))', 0, M);
   check('fbd: components along tilted axes', tilt.out[0].text === '-5.000 -8.660');
   let bad = ''; try { runProgram('fbd((0, 0), [{label: "F"}])', 0, M); } catch (e: any) { bad = e.message; } check('fbd: a force without F is a readable error', /force 1/.test(bad));

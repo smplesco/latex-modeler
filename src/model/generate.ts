@@ -2,7 +2,7 @@
 import { parseLatex } from './latex';
 import {
   Node, N, S, add, mul, neg, sub, pow, fn, simplify, freeSyms, symTex, toTex, toCode, tryDiff, compile, compCond, hasFn, TRIG,
-  subst, prettyNum, prettyEq, evalConst, depends, key, condCode, MathError, Fn, children,
+  subst, prettyNum, prettyEq, evalConst, depends, key, condCode, MathError, Fn, children, diff,
 } from './sym';
 import * as nm from './numeric';
 import { BUILTIN_NAMES } from '../lang/interp';
@@ -10,7 +10,8 @@ import { cmapHex } from '../geom/colormap';
 import { niceTicks } from '../geom/ticks';
 import { integrate, limitOf, seriesSum, productOf, identify } from './calculus';
 import { antiderivative } from './antideriv';
-import { recognizeLaw, lawPage } from './lawpage';
+import { recognizeLaw, lawPage, lawGivens, applyGivens } from './lawpage';
+import { planEquation, derivSteps, stepsPageCode, evalDerivOps, hasDerivOp, type EqPlan } from './steps';
 
 export interface ModelResult { ok: boolean; kind?: string; title?: string; detected?: string; code?: string; warnings: string[]; error?: string }
 
@@ -154,17 +155,116 @@ export function autoModel(latex: string): ModelResult {
   if (!main.length) return { ok: false, warnings, error: 'only a domain was given — add the equation itself' };
   const inputTex = latex.trim().replace(/^\$+|\$+$/g, '');
   // a physics law (in any of its rearranged forms) gets a page with sliders, a scene, a graph, a free-body diagram and a lab
+  // a law followed by given values with units: "T = 2\pi\sqrt{L/g}, L = 0.8\,\mathrm{m}"
+  if (main.length > 1 && !Object.keys(domains).length) {
+    try {
+      const parts: string[] = []; let depth = 0, cur = '';
+      let prev = '';
+      for (const ch of latex.replace(/\\q?quad|\\[;!]/g, ' ')) { if (ch === '{') depth++; if (ch === '}') depth--; if ((ch === ',' || ch === ';') && depth === 0 && prev !== '\\') { parts.push(cur); cur = ''; } else cur += ch; prev = ch; }
+      parts.push(cur);
+      const law = recognizeLaw(parts[0]);
+      const giv = law && lawGivens(law, parts.slice(1).filter(p => p.trim()));
+      if (law && giv) return { ok: true, kind: 'law', title: law.law.name, detected: `physics law (${law.law.topic.toLowerCase()}), solved for ${law.target.replace(/_/g, '')}, with ${giv.values.size} given value${giv.values.size === 1 ? '' : 's'}`, code: applyGivens(lawPage(law, parts[0]), law, giv.values), warnings: [...warnings, ...giv.warnings] };
+    } catch { /* not a law with givens */ }
+  }
   if (main.length === 1 && !Object.keys(domains).length) {
     try {
       const law = recognizeLaw(latex);
       if (law) return { ok: true, kind: 'law', title: law.law.name, detected: `physics law (${law.law.topic.toLowerCase()}), solved for ${law.target.replace(/_/g, '')}`, code: lawPage(law, latex), warnings };
     } catch { /* not a law we know: model it as maths */ }
   }
+  // \frac{d}{dx}(…) on its own: the derivative worked out rule by rule; a linear or quadratic equation: solved step by step
+  if (main.length === 1 && !Object.keys(domains).length) {
+    try {
+      const st = main[0];
+      if (st.k === 'fn' && st.f === 'dd') return derivStepsPage(st, inputTex, warnings);
+      if (st.k === 'rel' && st.ops.length === 1 && st.ops[0] === '=' && !hasDerivOp(st)) {
+        const [L, R] = st.terms;
+        const solvedAlready = (a: Node, b: Node) => a.k === 'sym' && !freeSyms(b).has(a.n);
+        if (!solvedAlready(L, R) && !solvedAlready(R, L)) { const plan = planEquation(L, R, inputTex); if (plan) return eqStepsPage(plan, inputTex, warnings); }
+      }
+    } catch { /* fall back to the ordinary pages */ }
+  }
+  for (let i = 0; i < main.length; i++) if (hasDerivOp(main[i])) main[i] = evalDerivOps(main[i]);
   try {
     return build(main, { input: latex, inputTex, params: [], ptex: new Map(), domains, warnings });
   } catch (e: any) {
     return { ok: false, warnings, error: e instanceof MathError ? e.message : 'modelling failed: ' + e.message };
   }
+}
+
+// ---------------------------------------------------------------- worked solutions that move
+function rangeOf(fs: ((x: number) => number)[], x0: number, x1: number): [number, number] {
+  const ys: number[] = [];
+  for (const f of fs) for (let i = 0; i <= 200; i++) { const v = f(x0 + (x1 - x0) * i / 200); if (isFinite(v)) ys.push(v); }
+  if (!ys.length) return [-1, 1];
+  ys.sort((a, b) => a - b); let lo = ys[Math.floor(ys.length * 0.03)], hi = ys[Math.ceil(ys.length * 0.97) - 1];
+  if (hi - lo < 1e-9) { lo -= 1; hi += 1; }
+  const pad = (hi - lo) * 0.12; return [lo - pad, hi + pad];
+}
+function eqStepsPage(p: EqPlan, inputTex: string, warnings: string[]): ModelResult {
+  const X = namer(p.x), Lc = code(simplify(p.L)), Rc = code(simplify(p.R));
+  const fL = compile(p.L, [p.x]), fR = compile(p.R, [p.x]);
+  const mid = p.roots.length ? (p.roots[0] + p.roots[p.roots.length - 1]) / 2 : p.kind === 'quadratic' ? -p.b / (2 * p.a) : 0;
+  const span = Math.max(4, p.roots.length === 2 ? (p.roots[1] - p.roots[0]) * 1.6 : 4);
+  const x0 = mid - span, x1 = mid + span;
+  const last = p.steps.length - 1;
+  let fig: string;
+  if (p.kind === 'linear') {
+    const [y0, y1] = rangeOf([v => fL(v), v => fR(v)], x0, x1);
+    fig = `lhs(${X}) = ${Lc}
+rhs(${X}) = ${Rc}
+F = frame2d((30, 132), (150, 82), (${nf(x0)}, ${nf(x1)}), (${nf(y0)}, ${nf(y1)}), {xlabel: "${p.xtex}", ylabel: "y", labelSize: 7})
+fplot(F, lhs, {color: "${BLUE}"})
+fplot(F, rhs, {color: "${ORANGE}"})
+tex("\\text{left side}", F.map((${nf(x1)}, lhs(${nf(x1)}))) + (1.5, 0), {size: 7.5, anchor: "w", color: "${BLUE}"})
+tex("\\text{right side}", F.map((${nf(x1)}, rhs(${nf(x1)}))) + (1.5, 0), {size: 7.5, anchor: "w", color: "${ORANGE}"})
+// the solution is where the two sides are equal: it appears with the last step
+if k == len(work) - 1 { dot(F.map((${nf(p.roots[0])}, lhs(${nf(p.roots[0])}))), {r: 1.4, color: "${RED}"})
+  line(F.map((${nf(p.roots[0])}, ${nf(y0)})), F.map((${nf(p.roots[0])}, lhs(${nf(p.roots[0])}))), {dash: 0.7, width: 0.25, color: "${RED}"}) }`;
+  } else {
+    const q = (v: number) => p.a * v * v + p.b * v + p.c;
+    const [y0, y1] = rangeOf([q], x0, x1);
+    const vtx = p.steps.findIndex(s => /perfect square|factorise/.test(s.why));
+    fig = `// one side made zero: the solutions are where this parabola crosses the axis
+g(${X}) = ${nf(p.a)} * ${X}^2 + ${nf(p.b)} * ${X} + ${nf(p.c)}
+F = frame2d((30, 132), (150, 82), (${nf(x0)}, ${nf(x1)}), (${nf(Math.min(y0, -1))}, ${nf(Math.max(y1, 1))}), {xlabel: "${p.xtex}", ylabel: "y", labelSize: 7})
+fplot(F, g, {color: "${BLUE}"})
+xv = ${nf(-p.b / (2 * p.a))}
+if k >= ${vtx < 0 ? last : vtx} { dot(F.map((xv, g(xv))), {r: 1.2, color: "${PURPLE}"})
+  tex("\\text{vertex}", F.map((xv, g(xv))) + (2, ${p.a > 0 ? -3 : 3}), {size: 7, anchor: "w", color: "${PURPLE}"}) }
+${p.roots.length ? `if k == len(work) - 1 { for r in [${p.roots.map(nf).join(', ')}] { dot(F.map((r, 0)), {r: 1.4, color: "${RED}"}) } }` : `if k == len(work) - 1 { tex("\\text{no crossing: no real solutions}", (105, 140), {size: 8, color: "${RED}"}) }`}`;
+  }
+  const title = p.kind === 'linear' ? 'Solving a linear equation' : 'Solving a quadratic';
+  return { ok: true, kind: 'steps', title, detected: `${p.kind} equation in ${p.x}, solved step by step`, code: stepsPageCode({ title, input: inputTex, steps: p.steps, detected: `${p.kind} equation, solved step by step`, figure: fig }), warnings };
+}
+function derivStepsPage(st: Node & { k: 'fn' }, inputTex: string, warnings: string[]): ModelResult {
+  let f = st.a[0]; const xv = st.a[1] as Node & { k: 'sym' }; let name = "f'";
+  if (hasDerivOp(f)) { f = evalDerivOps(f); name = "f''"; }
+  const steps = derivSteps(f, xv.n, xv.tex, name);
+  const df = simplify(diff(f, xv.n));
+  const X = namer(xv.n), ff = compile(f, [xv.n]), fd = compile(df, [xv.n]);
+  const trig = hasFn(f, TRIG);
+  const x0 = trig ? -2 * Math.PI : -4, x1 = trig ? 2 * Math.PI : 4;
+  const [y0, y1] = rangeOf([v => ff(v), v => fd(v)], x0, x1);
+  const fig = `fn_(${X}) = ${code(simplify(f))}
+dfn_(${X}) = ${code(df)}
+F = frame2d((30, 132), (150, 82), (${nf(x0)}, ${nf(x1)}), (${nf(y0)}, ${nf(y1)}), {xlabel: "${xv.tex}", labelSize: 7${trig ? ', piTicks: true' : ''}})
+fplot(F, fn_, {color: "${BLUE}"})
+tex("f", F.map((${nf(x1)}, fn_(${nf(x1)}))) + (1.5, 0), {size: 9, anchor: "w", color: "${BLUE}"})
+// a tangent sliding along the curve: its slope is the derivative there
+xa = ${nf(x0)} + (${nf(x1 - x0)}) * (0.1 + 0.8 * (t % 6) / 6)
+ya = fn_(xa)
+sl = dfn_(xa)
+w = ${nf((x1 - x0) * 0.12)}
+line(F.map((xa - w, ya - sl * w)), F.map((xa + w, ya + sl * w)), {color: "${GREEN}", width: 0.35})
+dot(F.map((xa, ya)), {r: 1, color: "${GREEN}"})
+tex("\\text{slope} = " + fmt(sl, 2), F.map((xa, ya)) + (2, 4), {size: 7.5, anchor: "w", color: "${GREEN}"})
+// the derivative's own graph appears with the answer
+if k == len(work) - 1 { fplot(F, dfn_, {color: "${RED}"})
+  tex("${name}", F.map((${nf(x1)}, dfn_(${nf(x1)}))) + (1.5, 0), {size: 9, anchor: "w", color: "${RED}"}) }`;
+  const title = 'Differentiating step by step';
+  return { ok: true, kind: 'steps', title, detected: `derivative with respect to ${xv.n}, worked out rule by rule`, code: stepsPageCode({ title, input: inputTex, steps, detected: 'derivative, rule by rule', figure: fig }), warnings };
 }
 
 type Spec =

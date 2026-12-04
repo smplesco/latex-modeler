@@ -1,0 +1,26 @@
+// The chain rule, moving — differentiate e^{3x} cos x: the product rule splits it, the chain rule finishes each piece, and the terms slide into place.
+page("A5 landscape", "paper")
+duration(12)
+
+tex("\textbf{The product and chain rules}", (14, 138), {size: 15, anchor: "w"})
+tex("\text{write your own working in the list below: steps() animates whatever you put there}", (14, 128), {size: 9, anchor: "w", color: "#777"})
+
+work = [
+  {tex: "\frac{d}{dx}\left(e^{3x}\cos x\right)", why: "differentiate"},
+  {tex: "\frac{d}{dx}\left(e^{3x}\right)\cos x + e^{3x}\,\frac{d}{dx}\left(\cos x\right)", why: "product rule: $(uv)' = u'v + uv'$"},
+  {tex: "e^{3x}\cdot\frac{d}{dx}(3x)\,\cos x + e^{3x}\,(-\sin x)", why: "chain rule on $e^{3x}$, and $(\cos x)' = -\sin x$"},
+  {tex: "3e^{3x}\cos x - e^{3x}\sin x", why: "$(3x)' = 3$"},
+  {tex: "e^{3x}\left(3\cos x - \sin x\right)", why: "factor out $e^{3x}$"}
+]
+k = steps(work, (105, 104), {size: 15, each: 2.4})
+
+F = frame2d((24, 18), (162, 58), (-1.6, 0.8), (-4, 8), {xlabel: "x", labelSize: 7})
+f(x) = exp(3 * x) * cos(x)
+df(x) = exp(3 * x) * (3 * cos(x) - sin(x))
+fplot(F, f, {color: "#1f6fd1"})
+xa = -1.5 + 2.2 * (t % 12) / 12
+line(F.map((xa - 0.2, f(xa) - 0.2 * df(xa))), F.map((xa + 0.2, f(xa) + 0.2 * df(xa))), {color: "#2e9e5b", width: 0.35})
+dot(F.map((xa, f(xa))), {r: 0.9, color: "#2e9e5b"})
+if k == len(work) - 1 { fplot(F, df, {color: "#d64545"})
+  tex("f'", F.map((0.75, df(0.75))) + (1, -2), {size: 9, anchor: "w", color: "#d64545"}) }
+tex("f", F.map((0.75, f(0.75))) + (1, 2), {size: 9, anchor: "w", color: "#1f6fd1"})

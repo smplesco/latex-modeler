@@ -1,4 +1,5 @@
 // Tree-walking evaluator for page programs (.lmdl files).
+import { Qty, quantity } from './units';
 import { BdError, Vec, Mat, Closure, binop, truthy, typeName, isObj } from './values';
 import { lex, Parser } from './parser';
 import { makeBuiltins, PAGE_STYLES } from './builtins';
@@ -32,6 +33,8 @@ export interface RunCtx {
   overrides?: Record<string, number>; globalEnv?: Env;
   /** slider() / toggle() controls the page made, with their current values */
   controls: Control[]; controlValues?: Record<string, number>;
+  /** the time on the timeline for this run */
+  time?: number;
   /** slide() calls: the deck's slides; slideNo is the slide being run, slideWant the one being shown */
   slides: Slide[]; slideNo: number; slideWant: number;
   call: (f: any, args: any[]) => any; pageStyle: () => any; measure?: (src: string) => number | null;
@@ -84,6 +87,7 @@ function makeInterpreter(ctx: RunCtx, root: Env) {
   function evalNode(n: any, env: Env, noScope = false): any {
     switch (n.type) {
       case 'Num': case 'Str': return n.value;
+      case 'Qty': return quantity(n.value, n.unit);
       case 'Id': {
         const e = env.find(n.name);
         if (!e) throw new BdError(`unknown name '${n.name}'`, n.line);
@@ -94,7 +98,7 @@ function makeInterpreter(ctx: RunCtx, root: Env) {
       case 'Tuple': {
         const vals = n.items.map((x: any) => evalNode(x, env));
         let fig = 0;
-        vals.forEach((v: any) => { if (typeof v !== 'number') throw new BdError(`vector components must be numbers, got ${typeName(v)}`, n.line); });
+        vals.forEach((v: any) => { if (typeof v !== 'number') throw new BdError(`vector components must be numbers, got ${typeName(v)}${v instanceof Qty ? ': use value(x) for its number, or value(x, "unit") for it in a unit' : ''}`, n.line); });
         return new Vec(vals, fig);
       }
       case 'List': return n.items.map((x: any) => evalNode(x, env));
@@ -114,6 +118,7 @@ function makeInterpreter(ctx: RunCtx, root: Env) {
         const a = evalNode(n.arg, env);
         if (n.op === '!') return +!truthy(a);
         if (typeof a === 'number') return -a;
+        if (a instanceof Qty) return new Qty(-a.v, a.d, a.u);
         if (a instanceof Vec) return new Vec(a.c.map(x => -x), a.fig);
         if (a instanceof Mat) return a.map(x => -x);
         throw new BdError(`can't negate ${typeName(a)}`, n.line);
@@ -162,7 +167,7 @@ export function runProgram(src: string, t: number, hooks: RunHooks = {}): RunCtx
   const I = makeInterpreter(ctx, root);
   const B = makeBuiltins(ctx);
   for (const k in B) root.define(k, B[k]);
-  root.define('t', t);
+  root.define('t', t); ctx.time = t;
   const global = new Env(root);
   ctx.globalEnv = global; ctx.B = B;
   for (const s of ast.body) I.exec(s, global);

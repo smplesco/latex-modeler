@@ -175,9 +175,9 @@ export class Home {
       s.innerHTML = `<div class="thead"><h3>${esc(title)}</h3><span>${about}</span></div>`;
       pane.appendChild(s); return s;
     };
-    for (const id of ['free-body', 'labs']) {
+    for (const id of ['free-body', 'labs', 'simulation']) {
       const f = FOLDER_INFO.find(x => x.id === id)!;
-      const code = id === 'labs' ? '<code>labplot()</code>, <code>measure()</code>, <code>table()</code>, <code>csv()</code>' : '<code>fbd()</code>, <code>energybars()</code>';
+      const code = id === 'labs' ? '<code>labplot()</code>, <code>measure()</code>, <code>table()</code>, <code>csv()</code>' : id === 'simulation' ? '<code>world()</code>' : '<code>fbd()</code>, <code>energybars()</code>';
       const g = this.grid(block(f.label, `${esc(f.blurb)} · built with ${code}, which you can use on any page`));
       for (const e of EXAMPLES.filter(x => x.folder === id)) g.appendChild(this.exCard(e));
     }

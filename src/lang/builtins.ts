@@ -3,11 +3,16 @@ import { Vec, Mat, binop, isObj, typeName, show } from './values';
 import { plotBuiltins } from './plots';
 import { extraBuiltins } from './extras';
 import { physicsBuiltins } from './physics';
+import { Qty, showQty, texQty, qtySqrt, qtyTo, qtyValue, quantity, unitFor, dimName } from './units';
+import { mechanicsBuiltins } from './mechanics';
 
 import { PAGES, PAGE_STYLES, STAGES } from './pages';
 export { PAGES, PAGE_STYLES, STAGES };
 
-export function num(v: any, what: string): number { if (typeof v !== 'number' || Number.isNaN(v)) throw new Error(`${what} must be a number, got ${typeName(v)}`); return v; }
+export function num(v: any, what: string): number {
+  if (v instanceof Qty) throw new Error(`${what} must be a plain number, got ${showQty(v)}: use value(x) for its number, or value(x, "unit") for it in a unit`);
+  if (typeof v !== 'number' || Number.isNaN(v)) throw new Error(`${what} must be a number, got ${Number.isNaN(v) ? 'nan (not a number — a 0/0 or a square root of a negative, say)' : typeName(v)}`); return v;
+}
 export function vec(v: any, what: string): Vec { if (!(v instanceof Vec)) throw new Error(`${what} must be a point like (x, y) or (x, y, z), got ${typeName(v)}`); return v; }
 export function splitArgs(args: any[]): [any[], any] {
   let opts: any = {}; const rest = [...args];
@@ -80,12 +85,13 @@ export function makeBuiltins(ctx: any): Record<string, any> {
     asec: fn(x => m.acos(1 / x)), acsc: fn(x => m.asin(1 / x)), acot: fn(x => m.atan(1 / x)),
     sinh: fn(m.sinh), cosh: fn(m.cosh), tanh: fn(m.tanh), asinh: fn(m.asinh), acosh: fn(m.acosh), atanh: fn(m.atanh),
     sech: fn(x => 1 / m.cosh(x)), csch: fn(x => 1 / m.sinh(x)), coth: fn(x => 1 / m.tanh(x)),
-    sqrt: fn(m.sqrt), cbrt: fn(m.cbrt), exp: fn(m.exp), log: fn(m.log), log10: fn(m.log10), log2: fn(m.log2),
+    sqrt: (v: any) => v instanceof Qty ? qtySqrt(v) : m.sqrt(num(v, 'sqrt')), cbrt: fn(m.cbrt), exp: fn(m.exp), log: fn(m.log), log10: fn(m.log10), log2: fn(m.log2),
     floor: fn(m.floor), ceil: fn(m.ceil), round: fn(m.round), sign: fn(m.sign), frac: fn(x => x - m.floor(x)),
     gamma: fn(gamma), fact: fn(fact), erf: fn(erf), isnan: (x: any) => +(typeof x !== 'number' || !isFinite(x)),
     sinc: fn(x => x === 0 ? 1 : m.sin(x) / x),
-    abs: (v: any) => v instanceof Vec ? new Vec(v.c.map(m.abs), v.fig) : m.abs(num(v, 'abs')),
-    min: (...a: any[]) => m.min(...(Array.isArray(a[0]) ? a[0] : a)), max: (...a: any[]) => m.max(...(Array.isArray(a[0]) ? a[0] : a)),
+    abs: (v: any) => v instanceof Vec ? new Vec(v.c.map(m.abs), v.fig) : v instanceof Qty ? new Qty(m.abs(v.v), v.d, v.u) : m.abs(num(v, 'abs')),
+    min: (...a: any[]) => { const l = Array.isArray(a[0]) ? a[0] : a; return l.some((x: any) => x instanceof Qty) ? l.reduce((p: any, q: any) => (binop('<', q, p) ? q : p)) : m.min(...l); },
+    max: (...a: any[]) => { const l = Array.isArray(a[0]) ? a[0] : a; return l.some((x: any) => x instanceof Qty) ? l.reduce((p: any, q: any) => (binop('>', q, p) ? q : p)) : m.max(...l); },
     clamp: fn((x, a, b) => m.min(b, m.max(a, x))),
     lerp: (a: any, b: any, s: any) => lerpAny(a, b, num(s, 'lerp amount')), mix: (a: any, b: any, s: any) => lerpAny(a, b, num(s, 'mix amount')),
     smoothstep: fn((a, b, x) => { const u = m.min(1, m.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); }),
@@ -106,7 +112,13 @@ export function makeBuiltins(ctx: any): Record<string, any> {
     sum: (list: any) => { if (!Array.isArray(list)) throw new Error('sum needs a list'); return list.length ? list.reduce((a, b) => binop('+', a, b)) : 0; },
     prod: (list: any) => { if (!Array.isArray(list)) throw new Error('prod needs a list'); return list.reduce((a, b) => binop('*', a, b), 1); },
     str: (v: any) => show(v),
-    fmt: (x: any, d = 2) => { const v = num(x, 'fmt'); const s = v.toFixed(m.max(0, m.min(10, d))); return s === '-0' || /^-0\.0*$/.test(s) ? s.slice(1) : s; },
+    // units: 9.81 m/s^2 written in a page is a quantity; these convert and read them
+    quantity: (v: any, u: any) => { if (typeof u !== 'string') throw new Error('quantity(3, "m/s") needs the unit as a string'); return quantity(num(v, 'quantity'), u); },
+    to: (q: any, u: any) => { if (typeof u !== 'string') throw new Error('to(x, "km/h") needs the unit as a string'); return qtyTo(q, u); },
+    value: (q: any, u?: any) => { if (u !== undefined && typeof u !== 'string') throw new Error('value(x, "km/h") needs the unit as a string'); return qtyValue(q, u); },
+    unit: (q: any) => (q instanceof Qty ? q.u ?? unitFor(q.d) : ''),
+    dimension: (q: any) => (q instanceof Qty ? dimName(q.d) : 'a plain number'),
+    fmt: (x: any, d = 2) => { if (x instanceof Qty) return texQty(x, num(d, 'fmt digits')); const v = num(x, 'fmt'); const s = v.toFixed(m.max(0, m.min(10, d))); return s === '-0' || /^-0\.0*$/.test(s) ? s.slice(1) : s; },
     print: (...a: any[]) => { ctx.out.push({ line: ctx.line, text: a.map(show).join(' ') }); return null; },
     rgb: fn(((r, g, b) => `rgb(${m.round(r)}, ${m.round(g)}, ${m.round(b)})`) as any),
     hsl: fn(((h, s, l) => `hsl(${h}, ${s}%, ${l}%)`) as any),
@@ -238,5 +250,6 @@ export function makeBuiltins(ctx: any): Record<string, any> {
   Object.assign(B, plotBuiltins(ctx, add, ink, W, B));
   Object.assign(B, extraBuiltins(ctx, add, ink, W, B));
   Object.assign(B, physicsBuiltins(ctx, add, ink, W, B));
+  Object.assign(B, mechanicsBuiltins(ctx, add, ink, W, B));
   return B;
 }

@@ -351,6 +351,13 @@ class LP {
       }
       case 'frac': case 'dfrac': case 'tfrac': case 'cfrac': {
         const a = this.braced(), b = this.braced();
+        // \frac{d}{dx} f, \frac{d^2}{dx^2} f: the derivative of what follows (the rest of the product)
+        const op = derivOp(a, b);
+        if (op) {
+          if (!this.startsFactor()) this.err('\\frac{d}{dx} needs something after it to differentiate, like \\frac{d}{dx} x^2 \\sin x');
+          let e = this.term(); for (let k = 0; k < op.order; k++) e = fn('dd', e, S(op.x, op.tex));
+          return e;
+        }
         const d = derivOf(a, b); if (d) return d;
         return mul(a, pow(b, -1));
       }
@@ -528,6 +535,14 @@ export function detExpand(rows: Node[][]): Node {
 }
 const isNumNode = (n: Node, v: number) => n.k === 'num' && n.v === v;
 
+/** \frac{d}{dx} and \frac{d^2}{dx^2} on their own: the derivative operator */
+function derivOp(a: Node, b: Node): { x: string; tex: string; order: number } | null {
+  const isD = (n: Node) => (n.k === 'sym' && n.n === 'd');
+  const dn = isD(a) ? 1 : a.k === 'pow' && isD(a.b) && a.e.k === 'num' ? a.e.v : 0;
+  if (!dn || b.k !== 'mul' || b.a.length !== 2 || !isD(b.a[0])) return null;
+  const xx = b.a[1].k === 'pow' ? (b.a[1] as any).b : b.a[1];
+  return xx.k === 'sym' ? { x: xx.n, tex: xx.tex, order: dn } : null;
+}
 /** \frac{dy}{dx}, \frac{d^2y}{dx^2}, \frac{\mathrm{d}y}{\mathrm{d}x} */
 function derivOf(a: Node, b: Node): Node | null {
   const parts = (n: Node) => (n.k === 'mul' ? n.a : [n]);

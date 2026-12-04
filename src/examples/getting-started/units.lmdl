@@ -1,0 +1,32 @@
+// Units — write 9.81 m/s^2 and the page keeps track: results come out in N, J or W, km/h converts, and adding metres to seconds is an error.
+page("A5 landscape", "paper")
+
+tex("\textbf{Units}", (14, 138), {size: 15, anchor: "w"})
+tex("\text{a number followed by units is a quantity: } \text{2 kg, 9.81 m/s², 90 km/h, 5 mA}", (14, 128), {size: 9, anchor: "w", color: "#555"})
+
+m = 1200 kg
+v = 90 km/h
+t1 = 6.5 s
+a = v / t1                         // m/s per second: an acceleration
+F = m * a                          // kg m/s^2: newtons
+E = 0.5 * m * v^2                  // kg m^2/s^2: joules
+P = E / t1                         // J/s: watts
+
+row(y, name, q, note) = {
+  tex(name, (20, y), {size: 10, anchor: "w"})
+  tex(fmt(q, 2), (60, y), {size: 10, anchor: "w", color: "#1f6fd1"})
+  tex("\text{" + note + "}", (110, y), {size: 8, anchor: "w", color: "#777"})
+}
+tex("\text{a car of 1200 kg reaches 90 km/h in 6.5 s}", (20, 114), {size: 9, anchor: "w"})
+row(102, "v", to(v, "m/s"), "to(v, \"m/s\") converts: 90 km/h is 25 m/s")
+row(92, "a = v/t", a, "m/s divided by s comes out in m/s²")
+row(82, "F = ma", F, "kg times m/s² is recognised as newtons")
+row(72, "E = \tfrac12 mv^2", to(E, "kJ"), "kg m²/s² is joules; to() shows it in kJ")
+row(62, "P = E/t", to(P, "kW"), "joules per second are watts")
+row(52, "\\text{in hp}", value(P, "W") / 745.7, "value(P, \"W\") gives the plain number, to do your own sums")
+
+// the units also catch mistakes: un-comment the next line and the page says
+// "can't add 25 m/s (a speed) and 6.5 s (a time): the units don't match"
+// wrong = v + t1
+tex("\text{try it: un-comment the line } \mathtt{wrong = v + t1} \text{ in the code and the units catch the mistake}", (20, 36), {size: 8, anchor: "w", color: "#d64545"})
+tex("\text{drawing functions take plain numbers: } \mathtt{value(x)} \text{ gives one (in the units x was written in)}", (20, 28), {size: 8, anchor: "w", color: "#777"})

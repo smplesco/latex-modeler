@@ -13,6 +13,18 @@ button,select,input{font:inherit;color:inherit}
 #brand{display:flex;align-items:center;gap:8px;padding:0 14px;font-weight:600;color:#e8e8e8;border-right:1px solid #191919;flex:none}
 #brand svg{width:16px;height:16px}
 #tabs{display:flex;overflow-x:auto;scrollbar-width:none;min-width:0;flex:1}
+#tabs::-webkit-scrollbar{display:none}
+#tabNav{display:none;align-items:center;gap:1px;padding:0 4px;border-left:1px solid #191919;flex:none}
+#top.ovf #tabNav{display:flex}
+#tabNav .tbtn{padding:2px 7px;font-size:15px;line-height:1;color:#bdbdbd}
+#tabNav .tbtn:disabled{opacity:.3;cursor:default;background:none}
+#tabList{font-size:13px!important}
+#tabMenu{left:auto;right:0;max-height:min(70vh,520px);overflow:auto;min-width:240px}
+#tabMenu div{display:flex;align-items:center;gap:8px;overflow:hidden;text-overflow:ellipsis;max-width:380px}
+#tabMenu div.act{background:#2a2d2e;color:#fff;box-shadow:inset 2px 0 0 var(--accent)}
+#tabMenu div .ic{color:#c586c0;font-family:var(--mono);font-size:10.5px;font-weight:600;flex:none}
+#tabMenu div.board .ic{color:#9fd8ff}
+#tabMenu div .dot{color:#e0a24a;font-size:9px;margin-left:auto}
 .tab{display:flex;align-items:center;gap:7px;padding:0 10px 0 14px;color:#9d9d9d;cursor:pointer;border-right:1px solid #191919;white-space:nowrap;font-size:12.5px;flex:none}
 .tab .ic{color:#c586c0;font-family:var(--mono);font-size:11px;font-weight:600}
 .tab.act{background:var(--tab-act);color:#fff;box-shadow:inset 0 1px 0 var(--accent)}
@@ -242,7 +254,10 @@ button,select,input{font:inherit;color:inherit}
 .card.custom .vbtn{align-self:flex-start}
 .none{color:#888}
 .hfoot{color:#6d7177;font-size:12px;text-align:center;margin-top:10px}
-.tab.home{gap:6px;padding:0 12px}
+.tab.home{gap:6px;padding:0 12px;position:sticky;left:0;z-index:2;background:var(--tab)}
+.tab.home.act{background:var(--tab-act)}
+#top.ovf .tab.home{box-shadow:6px 0 8px -4px rgba(0,0,0,.5)}
+#top.ovf .tab.home.act{box-shadow:inset 0 1px 0 var(--accent),6px 0 8px -4px rgba(0,0,0,.5)}
 .tab.home svg{width:15px;height:15px}
 @media (max-width:860px){
   .hin{padding:20px 14px 50px}
@@ -312,3 +327,5 @@ a.card{text-decoration:none;color:inherit}
 #boardHost iframe{position:absolute;inset:0;width:100%;height:100%;border:0;display:none;background:#141517}
 #boardHost iframe.act{display:block}
 .tab.board .ic{color:#9fd8ff}
+
+#edpane.dropping{outline:2px dashed var(--accent);outline-offset:-6px}

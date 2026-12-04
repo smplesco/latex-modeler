@@ -1,4 +1,4 @@
-// Rolling race — a hoop, a disc and a ball roll down the same slope; the ones that spin less get to the bottom first.
+// Rolling race — a sliding block, a ball, a disc and a hoop are simulated down the same slope; the ones that spin less get to the bottom first.
 page("A5 landscape", "paper")
 duration(3)
 
@@ -7,12 +7,27 @@ g = 9.81
 th = rad(ang)
 L = 3                                  // length of the slope (m)
 names = ["\text{block (no friction)}", "\text{ball}", "\text{disc}", "\text{hoop}"]
+kinds = ["block", "solid", "disc", "hoop"]
 cs = [0, 2 / 5, 1 / 2, 1]              // I = c m r^2
 cols = ["#8a7f6a", "#d64545", "#1f6fd1", "#2e9e5b"]
+r = 0.1
 
 tex("\textbf{Rolling race}", (14, 138), {size: 15, anchor: "w"})
 tex("a = \frac{g\sin\theta}{1 + I/(mr^2)}, \qquad mgh = \tfrac12 mv^2 + \tfrac12 I\omega^2", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
 
+// one world, four slopes side by side (10 m apart, so they never meet)
+W = world({until: 8})
+u = (cos(th), -sin(th))
+nrm = (sin(th), cos(th))
+bodies = map(range(4), i => {
+  top = (10 * i, L * sin(th))
+  W.track([top - 0.5 * u, top + 1.2 * L * u], {friction: i == 0 ? 0 : 1})
+  start = top + 0.15 * u + (i == 0 ? 0.08 : r) * nrm
+  i == 0 ? W.box(start, (0.25, 0.16), {angle: -th, friction: 0}) : W.ball(start, r, {kind: kinds[i], friction: 1})
+})
+S0 = W.at(0)
+starts = map(bodies, b => S0.pos(b))
+along(S, i) = dot(S.pos(bodies[i]) - starts[i], u)
 // the slope itself
 A = (16, 70)
 poly([A, A + (34 * cos(th), 0), A + 34 * (cos(th), sin(th))], {fill: "#e9edf2", stroke: "#555"})
@@ -20,24 +35,25 @@ arc(A + (34 * cos(th), 0), 7, pi - th, pi, {width: 0.25})
 tex("\theta", A + (34 * cos(th) - 10, 2.5), {size: 8})
 tex("3\,\mathrm{m} \text{ of slope}", A + (17, -5), {size: 7.5, color: "#666"})
 
-// one lane per object: distance along the slope as it rolls (press play to race)
-tt = t
+S = W.at(t)
 for i in 0..4 {
-  c = cs[i]
-  a = g * sin(th) / (1 + c)
-  s = min(L, 0.5 * a * tt^2)
+  s = min(L, along(S, i))
   y = 108 - i * 22
   x0 = 66
   line((x0, y - 3), (x0 + 96, y - 3), {width: 0.3, color: "#999"})
   line((x0 + 96, y - 5), (x0 + 96, y + 5), {width: 0.5})
   X = x0 + 96 * s / L
   circle((X, y), 3, {fill: cols[i], stroke: "#333"})
-  spin = c > 0 ? s / 0.1 : 0          // a 10 cm radius
-  if c > 0 { line((X, y), (X, y) + 3 * (sin(spin), cos(spin)), {width: 0.35, color: "#ffffff"}) }
+  if i > 0 { spin = S.angle(bodies[i])
+    line((X, y), (X, y) + 3 * (cos(spin + pi / 2), sin(spin + pi / 2)), {width: 0.35, color: "#ffffff"}) }
   tex(names[i], (x0, y + 6), {size: 7.5, anchor: "w", color: cols[i]})
-  tex(fmt(sqrt(2 * L / a), 2) + "\,\mathrm{s}", (x0 + 99, y), {size: 8.5, anchor: "w"})
-  energybars((176, y - 6), [{name: "", value: 1 / (1 + c), color: cols[i]}, {name: "", value: c / (1 + c), color: "#cfd5dc"}], {size: (12, 14), max: 1, values: false})
+  tf = W.reach(bodies[i], L)
+  tex(isnan(tf) ? "-" : fmt(tf, 2) + "\,\mathrm{s}", (x0 + 99, y + 1.5), {size: 8.5, anchor: "w"})
+  tex("(" + fmt(sqrt(2 * L * (1 + cs[i]) / (g * sin(th))), 2) + ")", (x0 + 99, y - 3), {size: 6.5, anchor: "w", color: "#888"})
+  K = S.K(bodies[i])
+  Kt = 0.5 * norm(S.vel(bodies[i]))^2
+  energybars((176, y - 6), [{name: "", value: K > 1e-6 ? Kt / K : 1 / (1 + cs[i]), color: cols[i]}, {name: "", value: K > 1e-6 ? 1 - Kt / K : cs[i] / (1 + cs[i]), color: "#cfd5dc"}], {size: (12, 14), max: 1, values: false})
 }
-tex("\text{finish}", (162, 118), {size: 7.5, color: "#666"})
+tex("\text{finish (prediction)}", (162, 118), {size: 7.5, color: "#666"})
 tex("\text{moving} \;|\; \text{spinning}", (182, 118), {size: 6.5, color: "#666"})
-tex("\text{the mass and the radius cancel: only the shape decides the order}", (105, 12), {size: 8, color: "#555"})
+tex("\text{simulated with real friction: the mass and the radius cancel, only the shape decides the order}", (105, 12), {size: 8, color: "#555"})

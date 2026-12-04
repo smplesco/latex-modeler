@@ -1,39 +1,32 @@
-// Atwood machine — two masses on one string over a pulley, each with its own free-body diagram.
+// Atwood machine — two masses on one rope over a pulley, simulated; each free-body diagram is read off the simulation as it runs.
 page("A5 landscape", "paper")
-duration(4)
+duration(3)
 
 m1 = slider("m1", 3, 0.5, 8, {label: "m_1\ (\mathrm{kg})", step: 0.1})
 m2 = slider("m2", 2, 0.5, 8, {label: "m_2\ (\mathrm{kg})", step: 0.1})
 g = 9.81
-a = (m1 - m2) * g / (m1 + m2)        // m1 goes down when positive
+a = (m1 - m2) * g / (m1 + m2)
 T = 2 * m1 * m2 * g / (m1 + m2)
 
 tex("\textbf{Atwood machine}", (14, 138), {size: 15, anchor: "w"})
 tex("a = \frac{m_1 - m_2}{m_1 + m_2}\,g = " + fmt(a, 2) + "\,\mathrm{m/s^2}, \qquad T = \frac{2 m_1 m_2}{m_1 + m_2}\,g = " + fmt(T, 1) + "\,\mathrm{N}", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
 
-// the pulley, the string and the masses (they move for one second, then start again)
-P = (52, 112)
-R = 8
-line((40, 122), (64, 122), {width: 0.6})
-line(P, (52, 122), {width: 0.4})
-circle(P, R, {fill: "#e9edf2", stroke: "#444"})
-dot(P, {r: 0.7})
-d = clamp(0.5 * a * (t % 4)^2 * 8, -26, 26)
-y1 = 60 - d
-y2 = 60 + d
-s1 = 5 + 2 * sqrt(m1)
-s2 = 5 + 2 * sqrt(m2)
-line((P.x - R, P.y), (P.x - R, y1 + s1), {width: 0.3})
-line((P.x + R, P.y), (P.x + R, y2 + s2), {width: 0.3})
-rect((P.x - R - s1, y1 - s1), (2 * s1, 2 * s1), {fill: "#2b6cb0", stroke: "#1d4f86"})
-rect((P.x + R - s2, y2 - s2), (2 * s2, 2 * s2), {fill: "#e08a1e", stroke: "#a4610f"})
-tex("m_1", (P.x - R, y1), {size: 9, color: "#ffffff"})
-tex("m_2", (P.x + R, y2), {size: 9, color: "#ffffff"})
+// the world: 1 m = 16 mm on the page; the masses start 2.4 m up, the pulley is 5.6 m up
+W = world({origin: (52, 18), scale: 16, until: 3})
+W.ground(0, {from: -2, to: 2})
+s1 = 0.2 + 0.04 * sqrt(m1)
+s2 = 0.2 + 0.04 * sqrt(m2)
+b1 = W.box((-0.4, 2.4), (2 * s1, 2 * s1), {mass: m1, label: "m_1"})
+b2 = W.box((0.4, 2.4), (2 * s2, 2 * s2), {mass: m2, label: "m_2"})
+W.pulley(b1, b2, (0, 5.6), {r: 0.4})
+S = W.at(t)
+W.draw(S, {labelSize: 8})
+line((40, 115.5), (64, 115.5), {width: 0.6})
+line((52, 115.5), W.map((0, 5.6)), {width: 0.4})
 
-// one free-body diagram per mass, on the same scale
-sc = 28 / (max(m1, m2) * g)
-fbd((120, 70), [{F: (0, -m1 * g), label: "m_1 g"}, {F: (0, T), label: "T"}], {scale: sc, box: 7, net: true, title: "m_1"})
-fbd((170, 70), [{F: (0, -m2 * g), label: "m_2 g"}, {F: (0, T), label: "T"}], {scale: sc, box: 7, net: true, title: "m_2"})
-tex("m_1 g - T = m_1 a", (120, 18), {size: 9})
-tex("T - m_2 g = m_2 a", (170, 18), {size: 9})
-tex("\text{the same string: the same tension and the same size of acceleration}", (145, 10), {size: 7, color: "#666"})
+// each mass's free-body diagram, straight from the simulation, on one scale
+sc = 26 / (max(m1, m2) * g)
+fbd((122, 74), S.forces(b1), {scale: sc, box: 7, net: true, title: "m_1"})
+fbd((172, 74), S.forces(b2), {scale: sc, box: 7, net: true, title: "m_2"})
+tex("\text{simulated: } a = " + fmt(abs(S.vel(b1).y - W.at(max(0, t - 0.05)).vel(b1).y) / 0.05, 2) + "\,\mathrm{m/s^2}, \ T = " + fmt(S.force(b1, "tension"), 1) + "\,\mathrm{N}", (147, 24), {size: 8.5})
+tex(S.force(b1, "normal") + S.force(b2, "normal") > 0.1 ? "\text{one mass has landed: the rope goes slack, } T = 0" : "\text{the same rope: the same tension on both}", (147, 15), {size: 7.5, color: "#666"})

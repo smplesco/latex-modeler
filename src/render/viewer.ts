@@ -617,7 +617,7 @@ export class Viewer {
             outer.position.set(p.pos[0], p.pos[1], Z(p, p.pos[2]) + (bb || p.flat ? 0 : 0.01));
             if (!bb) outer.rotation.z = p.rot;
             for (const grp of e.groups) {
-              const mesh = new THREE.Mesh(grp.geom, basic(grp.color || p.color, p.opacity, p.flat || bb));   // labels hide behind the paper / solids
+              const mesh = new THREE.Mesh(grp.geom, basic(grp.color || p.color, p.opacity * (grp.opacity ?? 1), p.flat || bb));   // labels hide behind the paper / solids
               if (bb) mesh.renderOrder = 200000 + p.order; else p.flat ? flatO(mesh, p) : solidO(mesh, p);
               inner.add(tag(mesh, p));
             }

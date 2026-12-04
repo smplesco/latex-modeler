@@ -1,5 +1,6 @@
 // The page as TikZ code, for LaTeX documents: the straight-on page view, 3D figures drawn back to front
 // (the same painter's algorithm as the SVG export), labels as real LaTeX nodes so they use the document's fonts.
+import { readMorph } from './morph';
 import { pageRules, PAGE_STYLES } from '../lang/pages';
 import type { RunCtx } from '../lang/interp';
 import type { Stroke } from './ink';
@@ -80,7 +81,8 @@ export function exportTikZ(ctx: RunCtx, o: TikzOpts = {}): string {
         const bb = p.face === 'viewer' || (p.face === 'auto' && !p.flat);
         const rot = !bb && p.rot ? `,rotate=${f(p.rot * 180 / Math.PI)}` : '';
         const size = f(p.size), skip = f(p.size * 1.2);
-        const body = p.display ? `$\\displaystyle ${p.src}$` : `$${p.src}$`;
+        const mo = readMorph(p.src); const src = mo ? (mo[2] < 0.5 ? mo[0] : mo[1]) : p.src;   // a moving equation: the nearer end
+        const body = p.display ? `$\\displaystyle ${src}$` : `$${src}$`;
         const s = `\\node[anchor=${ANCHOR[p.anchor] ?? 'center'},inner sep=0pt,text=${k.c}${a < 1 ? `,text opacity=${f(a)}` : ''}${rot},font=\\fontsize{${size}}{${skip}}\\selectfont] at ${P(p.pos[0], p.pos[1])} {${body}};`;
         if (bb) top.push({ z: 0, o: p.order, s }); else push(p, p.pos[2], s);
         break;

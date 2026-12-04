@@ -1,0 +1,28 @@
+// From free-body diagram to answer — the Atwood machine's two diagrams write two equations, and the algebra moves step by step to the acceleration.
+page("A5 landscape", "paper")
+duration(14)
+
+m1 = slider("m1", 3, 0.5, 8, {label: "m_1\ (\mathrm{kg})", step: 0.1})
+m2 = slider("m2", 2, 0.5, 8, {label: "m_2\ (\mathrm{kg})", step: 0.1})
+g = 9.81
+a = (m1 - m2) * g / (m1 + m2)
+T = 2 * m1 * m2 * g / (m1 + m2)
+
+tex("\textbf{From free-body diagram to answer}", (14, 138), {size: 15, anchor: "w"})
+tex("\text{down is positive for } m_1 \text{, up is positive for } m_2 \text{: one rope, one acceleration}", (14, 128), {size: 9, anchor: "w", color: "#777"})
+
+// the two diagrams, on one scale
+sc = 24 / (max(m1, m2) * g)
+fbd((30, 84), [{F: (0, -m1 * g), label: "m_1 g"}, {F: (0, T), label: "T"}], {scale: sc, box: 7, net: true, title: "m_1"})
+fbd((62, 84), [{F: (0, -m2 * g), label: "m_2 g"}, {F: (0, T), label: "T"}], {scale: sc, box: 7, net: true, title: "m_2"})
+
+// Newton's second law for each, then the algebra
+work = [
+  {tex: "\begin{aligned} m_1 g - T &= m_1 a \\ T - m_2 g &= m_2 a \end{aligned}", why: "$\Sigma F = ma$ for each mass, read off its diagram"},
+  {tex: "m_1 g - T + T - m_2 g = m_1 a + m_2 a", why: "add the two equations: the tension cancels"},
+  {tex: "\left(m_1 - m_2\right) g = \left(m_1 + m_2\right) a", why: "factorise both sides"},
+  {tex: "a = \frac{m_1 - m_2}{m_1 + m_2}\,g", why: "divide by $m_1 + m_2$"},
+  {tex: "a = \frac{" + fmt(m1, 1) + " - " + fmt(m2, 1) + "}{" + fmt(m1, 1) + " + " + fmt(m2, 1) + "} \times 9.81", why: "put the numbers in"},
+  {tex: "a = " + fmt(a, 2) + "\,\mathrm{m/s^2}", why: "the answer (and then $T = m_2(g + a) = " + fmt(T, 1) + "\,\mathrm{N}$)"}
+]
+k = steps(work, (140, 84), {size: 12, each: 2.3})

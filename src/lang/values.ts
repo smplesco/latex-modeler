@@ -1,3 +1,4 @@
+import { Qty, qtyOp, showQty } from './units';
 // Runtime values of the page language (.lmdl files).
 
 export class BdError extends Error {
@@ -45,10 +46,10 @@ export class Closure {
 export const fmtNum = (x: number) => (!isFinite(x) ? String(x) : Math.abs(x - Math.round(x)) < 1e-9 ? String(Math.round(x)) : String(+x.toFixed(4)));
 export const isObj = (v: any) => v !== null && typeof v === 'object' && Object.getPrototypeOf(v) === Object.prototype;
 export const typeName = (v: any) =>
-  v === null || v === undefined ? 'nothing' : v instanceof Vec ? `vector(${v.c.length})` : v instanceof Mat ? 'matrix' : Array.isArray(v) ? 'list'
+  v === null || v === undefined ? 'nothing' : v instanceof Qty ? showQty(v) : v instanceof Vec ? `vector(${v.c.length})` : v instanceof Mat ? 'matrix' : Array.isArray(v) ? 'list'
     : v instanceof Closure || typeof v === 'function' ? 'function' : isObj(v) ? (v.kind && String(v.kind).startsWith('frame') ? 'frame' : 'options') : typeof v;
 export const show = (v: any): string =>
-  v === null || v === undefined ? 'nothing' : typeof v === 'number' ? fmtNum(v) : Array.isArray(v) ? '[' + v.map(show).join(', ') + ']'
+  v === null || v === undefined ? 'nothing' : v instanceof Qty ? showQty(v) : typeof v === 'number' ? fmtNum(v) : Array.isArray(v) ? '[' + v.map(show).join(', ') + ']'
     : isObj(v) ? (v.kind && String(v.kind).startsWith('frame') ? `<${v.kind}>` : '{' + Object.entries(v).filter(([k]) => !k.startsWith('_')).map(([k, x]) => k + ': ' + show(x)).join(', ') + '}')
     : typeof v === 'function' ? '<builtin>' : String(v);
 
@@ -59,6 +60,7 @@ function vzip(a: Vec, b: Vec, f: (x: number, y: number) => number) {
 }
 
 export function binop(op: string, a: any, b: any): any {
+  if (a instanceof Qty || b instanceof Qty) { const r = qtyOp(op, a, b); if (r !== undefined) return r; }
   const num = typeof a === 'number' && typeof b === 'number';
   switch (op) {
     case '+':
@@ -107,4 +109,4 @@ export function eq(a: any, b: any) {
   if (a instanceof Vec && b instanceof Vec) return a.c.length === b.c.length && a.c.every((x, i) => Math.abs(x - b.c[i]) < 1e-12);
   return a === b;
 }
-export const truthy = (v: any) => !(v === 0 || v === null || v === undefined || v === '' || Number.isNaN(v) || (Array.isArray(v) && v.length === 0));
+export const truthy = (v: any) => !((v instanceof Qty && v.v === 0) || v === 0 || v === null || v === undefined || v === '' || Number.isNaN(v) || (Array.isArray(v) && v.length === 0));

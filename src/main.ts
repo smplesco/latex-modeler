@@ -13,6 +13,7 @@ import { EXAMPLES as LIBRARY, byKey, type LibItem } from './library';
 import { PAGES, PAGE_STYLES, STAGES } from './lang/pages';
 import { Home, TOUR_DONE } from './ui/home';
 import { Tour } from './ui/tour';
+import { AudioTrace } from './ui/audio';
 import { Thumbs } from './ui/thumbs';
 import { Ink, type Stroke } from './render/ink';
 import { ControlPanel } from './ui/controls';
@@ -137,6 +138,7 @@ function updateTabs() {
     tabs.appendChild(el);
   }
   tabs.querySelector('.act')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  tabOverflow();
   const d = doc();
   if (boardCur) { const b = boardTabs.find(x => x.key === boardCur); platform?.setTitle(`${b?.name ?? 'Board'} — LaTeX Modeler`); $('app').classList.add('at-home'); return; }
   $('app').classList.toggle('at-home', !d);
@@ -148,6 +150,42 @@ function updateTabs() {
   $('bRevert').style.display = d.example ? '' : 'none';
   platform?.setTitle(`${d.name}${isDirty(d) ? ' •' : ''} — LaTeX Modeler`);
 }
+// ---- when the tabs don't fit: an ordinary mouse wheel scrolls them sideways, arrows step through them,
+// and ⌄ lists every open tab. Home stays pinned at the left.
+const tabStrip = $('tabs'), tabMenu = $('tabMenu');
+function tabOverflow() {
+  const over = tabStrip.scrollWidth > tabStrip.clientWidth + 1;
+  $('top').classList.toggle('ovf', over);
+  ($('tabL') as HTMLButtonElement).disabled = tabStrip.scrollLeft <= 1;
+  ($('tabR') as HTMLButtonElement).disabled = tabStrip.scrollLeft >= tabStrip.scrollWidth - tabStrip.clientWidth - 1;
+}
+tabStrip.addEventListener('wheel', e => {
+  if (tabStrip.scrollWidth <= tabStrip.clientWidth || Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;   // trackpads already scroll sideways
+  e.preventDefault();
+  tabStrip.scrollLeft += e.deltaY * (e.deltaMode === 1 ? 40 : e.deltaMode === 2 ? tabStrip.clientWidth : 1);
+}, { passive: false });
+tabStrip.addEventListener('scroll', tabOverflow, { passive: true });
+new ResizeObserver(tabOverflow).observe(tabStrip);
+const stepTabs = (dir: number) => tabStrip.scrollBy({ left: dir * Math.max(120, tabStrip.clientWidth * 0.7), behavior: 'smooth' });
+$('tabL').onclick = () => stepTabs(-1);
+$('tabR').onclick = () => stepTabs(1);
+$('tabList').onclick = e => {
+  if ((e.target as HTMLElement).closest('#tabMenu')) return;
+  if (tabMenu.classList.toggle('show')) {
+    const rows: string[] = [`<div data-k="home" class="${current || boardCur ? '' : 'act'}"><span class="ic">⌂</span>Home</div>`];
+    for (const d of docs) rows.push(`<div data-k="d:${esc(d.id)}" class="${d.id === current ? 'act' : ''}" title="${esc(d.path ?? d.name)}"><span class="ic">lmdl</span>${esc(d.name)}${isDirty(d) ? '<span class="dot">●</span>' : ''}</div>`);
+    for (const b of boardTabs) rows.push(`<div data-k="b:${esc(b.key)}" class="board ${b.key === boardCur ? 'act' : ''}"><span class="ic">▦</span>${esc(b.name)}</div>`);
+    tabMenu.innerHTML = rows.join('');
+    tabMenu.querySelector('.act')?.scrollIntoView({ block: 'nearest' });
+  }
+};
+tabMenu.onclick = e => {
+  const k = (e.target as HTMLElement).closest<HTMLElement>('[data-k]')?.dataset.k; if (!k) return;
+  tabMenu.classList.remove('show');
+  if (k === 'home') showHome(); else if (k.startsWith('d:')) openDoc(k.slice(2)); else showBoard(k.slice(2));
+};
+document.addEventListener('click', e => { if (!(e.target as HTMLElement).closest('#tabList')) tabMenu.classList.remove('show'); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') tabMenu.classList.remove('show'); });
 function setHash(h: string) { try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch { /* ignore */ } }
 function openDoc(id: string) {
   const d = docs.find(x => x.id === id); if (!d) { showHome(); return; }
@@ -161,7 +199,10 @@ function openDoc(id: string) {
   tCur = 0; firstFit = true; compile(true);
   live?.doc(); live?.state();
 }
+// eslint-disable-next-line no-var
+var audioRef: { active: boolean; stop(): void } | undefined;   // set once the audio trace exists (showHome runs before that)
 function showHome() {
+  if (audioRef?.active) audioRef.stop();
   if (playing) setPlaying(false);
   if (rec) stopRec();
   setInk(false);
@@ -289,6 +330,47 @@ const home = new Home($('app'), {
   quickEquations: ['ripple', 'heart', 'torus', 'helix', 'rotation field', 'logistic ODE', 'Gaussian integral', 'limit: sin x / x', 'Basel series'].map(l => MODEL_EXAMPLES.find(e => e.label === l)!).filter(Boolean),
 });
 home.el.classList.add('show');
+
+// ---- drop a data file (CSV / TSV from phyphox, Tracker, a spreadsheet, a logger) onto the code: it becomes
+// name = csv("…") at the cursor, ready for labplot(), fit() or table()
+{
+  const pane = $('edpane');
+  const isData = (f: File) => /\.(csv|tsv|txt|dat)$/i.test(f.name) || /^text\/(csv|tab-separated-values|plain)$/.test(f.type);
+  pane.addEventListener('dragover', e => { if ([...(e.dataTransfer?.items ?? [])].some(i => i.kind === 'file')) { e.preventDefault(); e.dataTransfer!.dropEffect = 'copy'; pane.classList.add('dropping'); } });
+  pane.addEventListener('dragleave', e => { if (!pane.contains(e.relatedTarget as Node)) pane.classList.remove('dropping'); });
+  pane.addEventListener('drop', async e => {
+    pane.classList.remove('dropping');
+    const f = [...(e.dataTransfer?.files ?? [])][0]; if (!f) return;
+    e.preventDefault();
+    if (!doc()) { toast('open a page first, then drop the data file onto its code'); return; }
+    if (!isData(f)) { toast('drop a .csv, .tsv or .txt data file here'); return; }
+    if (f.size > 20e6) { toast('that file is over 20 MB: export fewer rows'); return; }
+    const text = (await f.text()).replace(/\r\n?/g, '\n').trim();
+    let lines = text.split('\n');
+    const isNum = (l: string) => /^\s*[-+.\d]/.test(l);
+    const head = lines.filter(l => !isNum(l)).slice(0, 3), rows = lines.filter(isNum);
+    if (!rows.length) { toast(`no rows of numbers found in ${f.name}`); return; }
+    const k = Math.ceil(rows.length / 2000);
+    const kept = rows.filter((_, i) => i % k === 0);
+    lines = [...head, ...kept];
+    let name = f.name.replace(/\.[^.]+$/, '').toLowerCase().replace(/[^a-z0-9_]+/g, '_').replace(/^_+|_+$/g, '') || 'data';
+    if (/^\d/.test(name)) name = 'data_' + name;
+    const body = lines.join('\\n').replace(/"/g, "'");
+    const note = `// ${f.name}: ${rows.length} rows${k > 1 ? `, 1 row in every ${k} kept` : ''}. Each point is (column 1, column 2, …)\n`;
+    const ta = editor.ta; let at = ta.value.lastIndexOf('\n', ta.selectionStart - 1) + 1;
+    // never above the page's title comment and page() line
+    const pl = /^\s*page\s*\(.*$/m.exec(ta.value); if (pl && at <= pl.index) at = pl.index + pl[0].length + 1;
+    at = Math.min(at, ta.value.length);
+    ta.focus(); ta.setSelectionRange(at, at);
+    const ins = `${at > 0 && ta.value[at - 1] !== '\n' ? '\n' : ''}${note}${name} = csv("${body}")\n`;
+    if (!document.execCommand('insertText', false, ins)) { ta.setRangeText(ins, at, at, 'end'); ta.dispatchEvent(new Event('input')); }
+    toast(`added ${kept.length} rows from ${f.name} as ${name}`);
+  });
+}
+
+// ---- audio trace: hear the page's graph or surface (for blind and low-vision readers, and anyone else)
+const audio = new AudioTrace($('viewpane'), () => lastCtx, () => $('bListen').classList.remove('on')); audioRef = audio;
+$('bListen').onclick = () => { audio.toggle(); $('bListen').classList.toggle('on', audio.active); };
 
 // ---- the guided tour (from the start screen's banner or its Tour button)
 let touring: Tour | null = null;
@@ -872,6 +954,7 @@ window.addEventListener('keydown', e => {
   if (mod && e.key.toLowerCase() === 'o') { e.preventDefault(); $('bOpen').click(); return; }
   if (mod && e.key.toLowerCase() === 'm') { e.preventDefault(); if (!current) home.focusEquation(); else { mIn.focus(); mIn.select(); } return; }
   if (mod && e.altKey && e.key.toLowerCase() === 'n') { e.preventDefault(); $('bNew').click(); return; }
+  if (e.altKey && !mod && e.key.toLowerCase() === 't' && current) { e.preventDefault(); $('bListen').click(); return; }
   if (e.key === 'Escape') { closeModal(); exportMenu.classList.remove('show'); lookPop.classList.remove('show'); $('bLook').classList.remove('on'); if (ink.on && !rec) setInk(false); }
   if (!current) return;   // the start screen has no viewer shortcuts
   const typing = document.activeElement === editor.ta || document.activeElement === mIn || (document.activeElement as HTMLElement)?.tagName === 'SELECT';

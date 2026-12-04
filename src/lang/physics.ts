@@ -192,8 +192,11 @@ export function physicsBuiltins(ctx: any, add: (p: any, fig?: number) => any, in
     if (o.axes !== undefined && !no(o.showAxes)) {
       const L = m.max(10, big * scale * 0.9 + 4);
       for (const [u, name] of [[ux, 'x'], [uy, 'y']] as const) {
-        add({ kind: 'line', pts: [[px - u[0] * L, py - u[1] * L, pz], [px + u[0] * L, py + u[1] * L, pz]], color: quiet(), width: 0.18, dash: 0.8, opacity: 1 }, fig);
-        B.tex(name, V([px + u[0] * (L + 2.2), py + u[1] * (L + 2.2), pz], fig), { size: 8, color: quiet() });
+        // a force pointing along this axis: run the axis past that force's label, so the two names don't collide
+        const near = list.find(f => { const g = m.hypot(f.F[0], f.F[1]); return g > 0 && (f.F[0] * u[0] + f.F[1] * u[1]) / g > 0.94; });
+        const La = near ? m.max(L, (near.F[0] * u[0] + near.F[1] * u[1]) * scale + 8) : L;
+        add({ kind: 'line', pts: [[px - u[0] * L, py - u[1] * L, pz], [px + u[0] * La, py + u[1] * La, pz]], color: quiet(), width: 0.18, dash: 0.8, opacity: 1 }, fig);
+        B.tex(name, V([px + u[0] * (La + 2.2), py + u[1] * (La + 2.2), pz], fig), { size: 8, color: quiet() });
       }
     }
     let lowest = py - half;
@@ -222,9 +225,13 @@ export function physicsBuiltins(ctx: any, add: (p: any, fig?: number) => any, in
     if (yes(o.net)) {
       const netLabel = typeof o.netLabel === 'string' ? o.netLabel : '\\vec F_{\\text{net}}';
       if (nmag > 1e-6 * (big || 1)) {
-        const b = [px + sum[0] * scale, py + sum[1] * scale, pz];
-        B.arrow(V([px, py, pz], fig), V(b, fig), { color: ink({}), width: width * 0.9, dash: 1.1 });
-        B.tex(netLabel, V([b[0] + sum[0] / nmag * 1.4, b[1] + sum[1] / nmag * 1.4, pz], fig), { size: ls, color: ink({}), anchor: anchorFor(sum[0], sum[1]) });
+        // along one of the forces? draw it a little to the side so both stay readable
+        const along = list.some((f, i) => mags[i] > 0 && (f.F[0] * sum[0] + f.F[1] * sum[1]) / (mags[i] * nmag) > 0.995);
+        const sx = along ? sum[1] / nmag * 2.2 : 0, sy = along ? -sum[0] / nmag * 2.2 : 0;
+        const b = [px + sx + sum[0] * scale, py + sy + sum[1] * scale, pz];
+        B.arrow(V([px + sx, py + sy, pz], fig), V(b, fig), { color: ink({}), width: width * 0.9, dash: 1.1 });
+        const lb = along ? [b[0] + sx * 1.2, b[1] + sy * 1.2] : [b[0] + sum[0] / nmag * 1.4, b[1] + sum[1] / nmag * 1.4];
+        B.tex(netLabel, V([lb[0], lb[1], pz], fig), { size: ls, color: ink({}), anchor: along ? anchorFor(sx, sy) : anchorFor(sum[0], sum[1]) });
         lowest = m.min(lowest, b[1]);
       } else {
         B.tex('\\Sigma\\vec F = 0', V([px, lowest - 3.5, pz], fig), { size: ls * 0.9, color: quiet(), anchor: 'n' }); lowest -= 6;

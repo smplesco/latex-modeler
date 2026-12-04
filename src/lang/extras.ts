@@ -1,6 +1,7 @@
 // Interactive and presentation built-ins: sliders and toggles the reader can drag, slides with speaker notes,
 // and simulation helpers (ODE solving, springs, seeded random numbers).
 import { Vec, binop, isObj, typeName } from './values';
+import { morphCode } from './morphcode';
 import { num, vec } from './builtins';
 
 export interface Control { name: string; label: string; kind: 'slider' | 'toggle'; min: number; max: number; step: number; value: number; def: number; line: number }
@@ -98,5 +99,34 @@ export function extraBuiltins(ctx: any, add: (p: any, fig?: number) => any, ink:
     x ^= x >>> 16; x = m.imul(x, 0x7feb352d) >>> 0; x ^= x >>> 15; x = m.imul(x, 0x846ca68b) >>> 0; x ^= x >>> 16;
     return (x >>> 0) / 4294967296;
   };
-  return { slider, toggle, slide, notes, ode, odeat, spring, rand };
+  /** steps(["2x + 3 = 7", {tex: "2x = 4", why: "subtract 3"}, "x = 2"], p, {each, at, hold, size, why}): the equation moves from
+   *  one step to the next along the timeline (matching glyphs slide, the rest shrink away or grow in); returns the step shown */
+  const steps = (list: any, p: any, o: any = {}) => {
+    if (!Array.isArray(list) || !list.length) throw new Error('steps needs a list of TeX strings, like ["2x + 3 = 7", "2x = 4", "x = 2"]');
+    const items = list.map((it: any, i: number) => {
+      if (typeof it === 'string') return { tex: it, why: '' };
+      if (it && typeof it === 'object' && typeof it.tex === 'string') return { tex: it.tex as string, why: typeof it.why === 'string' ? it.why : '' };
+      throw new Error(`steps: item ${i + 1} must be a TeX string or {tex: "…", why: "…"}`);
+    });
+    const each = o.each !== undefined ? m.max(0.2, num(o.each, 'steps each')) : 2;
+    const at = o.at !== undefined ? num(o.at, 'steps at') : 0;
+    const hold = o.hold !== undefined ? m.max(0, m.min(0.95, num(o.hold, 'steps hold'))) : 0.45;
+    ctx.usesT = true;                       // it moves with the timeline
+    const tt = (ctx.time ?? 0) - at, n = items.length;
+    let k = m.max(0, m.floor(tt / each)), u = tt / each - k, s = 0;
+    if (tt < 0) { k = 0; u = 0; }
+    if (k >= n - 1) { k = n - 1; s = 0; } else if (u > hold) s = (u - hold) / (1 - hold);
+    const shown = s > 0 ? k + 1 : k;
+    const size = o.size !== undefined ? num(o.size, 'steps size') : 14;
+    const src = s > 0 ? morphCode(items[k].tex, items[k + 1].tex, s) : items[k].tex;
+    B.tex(src, p, { size, anchor: o.anchor ?? 'c', color: o.color, display: o.display, face: o.face });
+    const why = items[shown].why;
+    if (why && o.why !== false && o.why !== 0) {
+      const [x, y, z] = vec(p, 'steps position').v3();
+      const ws = o.whySize !== undefined ? num(o.whySize, 'whySize') : m.max(6.5, size * 0.55);
+      B.tex(/^\\/.test(why) ? why : '\\text{' + why + '}', new Vec([x, y - (o.whyGap !== undefined ? num(o.whyGap, 'whyGap') : size * 0.62 + 2), z], p.fig), { size: ws, anchor: o.anchor ?? 'c', color: o.whyColor ?? '#6b7280', opacity: s > 0 ? m.min(1, s * 2) : 1 });
+    }
+    return shown;
+  };
+  return { slider, toggle, slide, notes, ode, odeat, spring, rand, steps };
 }

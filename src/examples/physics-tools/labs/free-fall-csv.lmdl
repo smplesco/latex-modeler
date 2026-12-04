@@ -10,7 +10,7 @@ data = map(filter(readings, p => p.x > 0), p => (p.x^2, p.y, 0, dd / 1000))
 tex("\textbf{Lab: free fall from a video}", (105, 281), {size: 19})
 tex("d = \tfrac12 g t^2 \;\Rightarrow\; d \text{ against } t^2 \text{ is a straight line of gradient } \tfrac12 g", (105, 268), {size: 11.5})
 line((20, 260), (190, 260), {width: 0.3})
-tex("\begin{array}{l}\text{The readings below came from a 30 frames-per-second video of a dropped ball.} \ \text{Paste your own CSV in the code in place of them: the table, the graphs and } g \text{ all follow.}\end{array}", (20, 251), {size: 8.5, anchor: "w"})
+tex("\begin{array}{l}\text{The readings below came from a 30 frames-per-second video of a dropped ball.} \\ \text{Drop your own .csv file onto the code to use yours: the table, the graphs and } g \text{ all follow.}\end{array}", (20, 251), {size: 8.5, anchor: "w"})
 
 table((20, 240), map(readings, p => [fmt(p.x, 4), fmt(p.y, 4), fmt(p.x^2, 4)]), {head: ["t\ (\mathrm{s})", "d\ (\mathrm{m})", "t^2\ (\mathrm{s^2})"], w: [20, 20, 22], h: 4.9, size: 7.5})
 

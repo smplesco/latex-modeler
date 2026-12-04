@@ -28,13 +28,14 @@ export function recordTex() { recording = new Map(); }
 export function stopRecordingTex(): Record<string, string> { const r = Object.fromEntries(recording ?? []); recording = null; return r; }
 
 export interface TexEntry {
-  groups: { geom: THREE.BufferGeometry; color: string | null }[];
+  groups: { geom: THREE.BufferGeometry; color: string | null; opacity?: number }[];
   x0: number; x1: number; yTop: number; yBot: number;   // bounding box in em, y up, baseline at 0
   err: string | null;
   svgInner: string;                                      // MathJax <g> content (y down, 1/1000 em)
   raw?: string; missing?: boolean;                       // serialized SVG (for compact export); placeholder flag
 }
 
+import { readMorph, morphEntry } from './morph';
 const loader = new SVGLoader();
 const cache = new Map<string, TexEntry>();
 const SENTINEL = '#010203';
@@ -105,6 +106,8 @@ function convert(src: string, display: boolean) {
 const parser = typeof DOMParser !== 'undefined' ? new DOMParser() : null;
 
 export function getTex(src: string, display = false): TexEntry {
+  const mo = readMorph(src);
+  if (mo) { const [a, b, t] = mo; return morphEntry(getTex(a, display), getTex(b, display), t, (display ? 'D' : 'I') + src); }
   const key = (display ? 'D:' : 'I:') + src;
   const hit = cache.get(key); if (hit) { if (recording && hit.raw) recording.set(key, hit.raw); return hit; }
   let svg: SVGSVGElement;

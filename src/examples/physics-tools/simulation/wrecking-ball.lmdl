@@ -1,0 +1,35 @@
+// Wrecking ball — a tower of blocks and a swinging ball, all in the physics engine: friction, bounce, a rope and gravity, nothing scripted.
+page("A5 landscape", "paper")
+duration(6)
+
+mb = slider("mb", 30, 5, 80, {label: "\text{ball mass } (\mathrm{kg})", step: 1})
+lift = slider("lift", 60, 20, 90, {label: "\text{pulled back } (^\circ)", step: 1})
+mu = slider("mu", 0.5, 0.05, 1, {label: "\mu \text{ between blocks}", step: 0.01})
+
+tex("\textbf{Wrecking ball}", (14, 138), {size: 15, anchor: "w"})
+tex("\text{a physics-engine page: } \mathtt{world()} \text{, } \mathtt{box()} \text{, } \mathtt{ball()} \text{, } \mathtt{rope()} \text{ and } \mathtt{draw()}", (14, 128), {size: 9.5, anchor: "w", color: "#555"})
+
+W = world({origin: (22, 20), scale: 16, until: 6})
+W.ground(0, {from: -1, to: 10.8, friction: 0.8})
+// the tower: 4 levels of two uprights and a beam
+for lv in 0..4 {
+  y0 = lv * 0.9
+  W.box((5.1, y0 + 0.35), (0.2, 0.7), {mass: 4, friction: mu, color: "#b08850"})
+  W.box((6.3, y0 + 0.35), (0.2, 0.7), {mass: 4, friction: mu, color: "#b08850"})
+  W.box((5.7, y0 + 0.8), (1.6, 0.2), {mass: 6, friction: mu, color: "#8a6a3a"})
+}
+// the ball hangs from a pivot 5 m up on a 4 m rope, pulled back
+P = (3.2, 5.6)
+a0 = rad(lift)
+ball = W.ball(P + 4 * (-sin(a0), -cos(a0)), 0.35, {mass: mb, friction: 0.3, color: "#4a4f57"})
+W.rope(P, ball)
+S = W.at(t)
+W.draw(S)
+dot(W.map(P), {r: 0.9, color: "#333"})
+line(W.map(P) + (-6, 0), W.map(P) + (6, 0), {width: 0.8})
+
+E = S.E - W.at(0).E
+tex("v_{\text{ball}} = " + fmt(S.speed(ball), 1) + "\,\mathrm{m/s}", (196, 112), {size: 9, anchor: "e"})
+tex("\text{rope tension } " + fmt(S.force(ball, "tension") / 1000, 2) + "\,\mathrm{kN}", (196, 104), {size: 8.5, anchor: "e", color: "#2e9e5b"})
+tex("\text{energy lost to friction and impacts: } " + fmt(-E, 0) + "\,\mathrm{J}", (196, 96), {size: 8, anchor: "e", color: "#d64545"})
+tex("\text{the engine: rigid boxes and balls, friction, bounce, ropes, rods, pins, pulleys, springs and pushes}", (105, 10), {size: 7.5, color: "#666"})

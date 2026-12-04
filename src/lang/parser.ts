@@ -1,5 +1,6 @@
 // Lexer + parser for the page language (.lmdl files).
 import { BdError } from './values';
+import { isUnitName } from './units';
 
 export const KEYWORDS = new Set(['for', 'in', 'if', 'else', 'true', 'false']);
 export type Tok = { type: string; value: any; line: number };
@@ -147,9 +148,32 @@ export class Parser {
     this.next(); return items;
   }
   lambda(params: string[], line: number) { this.next(); this.skipBreaks(); return { type: 'Lambda', params, body: this.expr(), line }; }
+  /** unit symbols after a number: m, km/h, m/s^2, kg m^2, N/m — stops at the first name that isn't a unit */
+  unitAfter(line: number): string | null {
+    const t = this.peek(); if (t.type !== 'id' || t.line !== line || !isUnitName(t.value)) return null;
+    // "2 m(…)" is a call, not a unit
+    const after = this.t[this.i + 1]; if (after && after.type === 'op' && after.value === '(') return null;
+    let u = ''; const one = () => {
+      u += this.next().value;
+      if (this.isOp('^')) { const s = this.i; this.next(); let neg = ''; if (this.isOp('-')) { this.next(); neg = '-'; } if (this.peek().type === 'num') u += '^' + neg + this.next().value; else this.i = s; }
+    };
+    one();
+    for (;;) {
+      const op = this.peek(), nx = this.t[this.i + 1];
+      if (op.type === 'op' && (op.value === '/' || op.value === '*') && nx && nx.type === 'id' && nx.line === line && isUnitName(nx.value) && !(this.t[this.i + 2]?.type === 'op' && this.t[this.i + 2].value === '(')) { u += op.value === '/' ? '/' : ' '; this.next(); one(); continue; }
+      if (op.type === 'id' && op.line === line && isUnitName(op.value) && !(nx?.type === 'op' && nx.value === '(')) { u += ' '; one(); continue; }
+      break;
+    }
+    return u;
+  }
   primary(): any {
     const k = this.peek();
-    if (k.type === 'num') { this.next(); return { type: 'Num', value: k.value, line: k.line }; }
+    if (k.type === 'num') {
+      this.next();
+      // 9.81 m/s^2: a number followed on the same line by unit symbols is a quantity
+      const u = this.unitAfter(k.line); if (u) return { type: 'Qty', value: k.value, unit: u, line: k.line };
+      return { type: 'Num', value: k.value, line: k.line };
+    }
     if (k.type === 'str') { this.next(); return { type: 'Str', value: k.value, line: k.line }; }
     if (k.type === 'kw' && (k.value === 'true' || k.value === 'false')) { this.next(); return { type: 'Num', value: k.value === 'true' ? 1 : 0, line: k.line }; }
     if (k.type === 'kw' && k.value === 'if') {

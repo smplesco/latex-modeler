@@ -166,10 +166,30 @@ The start screen opens with an equation box and, the first time, a **two-minute 
 * **New page:** templates, and a blank page in any size, paper and stage.
 * **Maths:** getting started, surfaces, curves and fields, calculus, linear algebra, sliders and decks.
 * **Physics:** one topic at a time, chosen from a list: motion, forces, work and energy, momentum, rotation, oscillations, waves, fluids, thermal physics, circuits, fields, magnetism and induction, relativity, quantum and nuclear (45 pages, covering AP Physics 1 and IB Physics).
-* **Physics tools:** free-body diagrams and energy bar charts, labs (pendulum, Hooke's law, Ohm's law, Boyle's law, free fall from video data, half-life), and every law you can type.
+* **Physics tools:** free-body diagrams and energy bar charts, labs (pendulum, Hooke's law, Ohm's law, Boyle's law, free fall from video data, half-life), the physics engine, and every law you can type.
 * **Boards:** chalkboards and whiteboards.
 
 **Search all examples** looks across every tab.
+
+### Equations that move
+
+Type a linear or quadratic equation (`3x + 5 = 2x - 7`, `2x^2 + 3x - 4 = 0`) or a derivative (`\frac{d}{dx} x^2 \sin x`) and the page shows the working, one line turning into the next as the timeline plays: matching symbols slide to their new places, the rest fade out or in, and each step says why ("subtract 2x from both sides", "product rule", "the left side is now a perfect square"). Quadratics are factorised when the roots are whole numbers and solved by completing the square otherwise; derivatives use the sum, constant multiple, product, quotient, power and chain rules. A graph alongside follows the steps.
+
+In your own pages, `steps(["2x + 3 = 7", {tex: "2x = 4", why: "subtract 3"}, "x = 2"], (105, 200))` animates any list of steps you write; `\textcolor{#d64545}{…}` highlights what changes.
+
+### Units
+
+A number followed by units is a quantity: `g = 9.81 m/s^2`, `v = 90 km/h`, `R = 2 kohm`. Results come out in named units (kg times m/s² is N; J/s is W), `to(v, "m/s")` converts, `value(x)` gives the plain number, and mixing units is caught: `3 m + 2 s` stops with "can't add 3 m (a length) and 2 s (a time)". A typed law can take given values with units (`T = 2\pi\sqrt{L/g}, L = 80\,\mathrm{cm}`) and the sliders start there; a value in the wrong units is flagged. The tests check that every built-in law balances its units.
+
+### Physics engine
+
+`world()` simulates rigid bodies in metres: boxes and balls (solid, disc, hoop or shell, so rolling comes out right), fixed tracks, friction and bounce, ropes, rods, pins, pulleys, springs and pushes. The same setup always gives the same motion, so the timeline scrubs freely. A snapshot gives positions, speeds, energies and the forces on any body, ready for `fbd()`. The Atwood machine, incline, rolling race, collisions and energy bar chart pages run on it, and the tests check it against the textbook answers (sliding with friction, rolling, Atwood, collisions, stacking, springs).
+
+### Listen to a graph or surface
+
+**🔊 Listen** (or **Alt+T**) turns the page's graph or surface into sound for blind and low-vision readers: pitch follows the height, left–right stereo follows x, the arrow keys move the point (Shift for finer steps), **Tab** jumps to the maxima, minima, saddles and roots, **H** and **V** play the whole row or column, **Space** says where you are, and every move is announced to screen readers.
+
+**Data files.** Drop a `.csv` or `.tsv` file (phyphox, Tracker, a spreadsheet, a data logger) onto the code and it becomes `name = csv("…")`, ready for `labplot()`; very long files are thinned to 2000 rows.
 
 ### Physics tools in your own pages
 
@@ -297,6 +317,10 @@ src/inkfile.ts  how ink is written into and read back out of a .lmdl file
 src/pagefile.ts  page file names: .lmdl, and older .bd files that still open
 src/lang/extras.ts  slider, toggle, slide, notes, ode, odeat, spring, rand
 src/lang/physics.ts  fbd, energybars and the lab tools (measure, labplot, fit, table, csv, …)
+src/lang/engine.ts, src/lang/mechanics.ts  the physics engine and world()
+src/lang/units.ts  quantities with units
+src/model/steps.ts, src/render/morph.ts  worked steps, and one formula turning into another
+src/ui/audio.ts  the audio trace
 src/model/laws.ts, src/model/lawpage.ts  the physics laws, how a typed law is recognised, and the page written for it
 src/ui/controls.ts, src/ui/present.ts  the slider panel; presenting and the presenter window
 src/live.ts   presenting live (PeerJS / WebRTC)

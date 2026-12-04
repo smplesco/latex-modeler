@@ -5,6 +5,7 @@ import { parseLatex } from './latex';
 import { Node, N, S, mul, simplify, freeSyms, symTex, toCode, subst, compile } from './sym';
 import { BUILTIN_NAMES } from '../lang/interp';
 import { LAWS, type Law, type LawQ } from './laws';
+import { parseUnit, unitFromTex, unitFor, dimName } from '../lang/units';
 
 export interface LawMatch { law: Law; target: string; userTex: Map<string, string>; present: Set<string>; aliases: Map<string, string> }
 
@@ -99,6 +100,25 @@ export function recognizeLaw(latex: string): LawMatch | null {
         if (Math.abs(d) > tol * sc) { bad++; if (bad > 18) break; } else good++;
       }
       if (good >= 5 && bad <= 1.5 * good && flat < 3) { ok = true; break; }
+      // a law solved for a quantity it holds twice (t in x = x₀ + v₀t + ½at²) picks one root: check instead that
+      // the typed value always satisfies the law itself
+      const lhsSym = UL.k === 'sym' ? (UL as any).n as string : null, lhsId = lhsSym ? map.get(lhsSym) : undefined;
+      if (lhsSym && lhsId && lhsId !== out && !omitted) {
+        const others = syms.filter(x => x !== lhsSym); let g: (...a: number[]) => number;
+        try { g = compile(UR, others); } catch { continue; }
+        let good2 = 0, bad2 = 0, tries2 = 0;
+        while (good2 < 8 && tries2 < 80) {
+          tries2++;
+          const vals: Record<string, number> = {};
+          for (const x of law.q) { let v = x.min + (x.max - x.min) * (0.1 + 0.8 * r()); if (x.neg && r() < 0.3) v = -v; vals[x.id] = x.fixed ? val(x) : v * (x.k ?? 1); }
+          const typed = g(...others.map(x => vals[map.get(x)!])); if (!isFinite(typed)) continue;
+          vals[lhsId] = typed;
+          const lawOut = f(...ids.map(id => vals[id])); if (!isFinite(lawOut)) continue;
+          const sc = Math.abs(lawOut) + Math.abs(vals[out]); if (sc < 1e-300) continue;
+          if (Math.abs(lawOut - vals[out]) > 1e-7 * sc) bad2++; else good2++;
+        }
+        if (good2 >= 6 && bad2 === 0) { ok = true; break; }
+      }
     }
     if (!ok) continue;
     // what was asked: a single quantity on the left, if the law can be solved for it
@@ -248,3 +268,70 @@ export function lawPage(m: LawMatch, input: string): string {
 
 /** laws to try, grouped for the start screen */
 export const LAW_CHIPS: { topic: string; label: string; tex: string }[] = LAWS.filter(x => x.chip).map(x => ({ topic: x.topic, label: x.chip!, tex: x.forms[0] }));
+
+// ---------------------------------------------------------------- units
+const DNONE = [0, 0, 0, 0, 0, 0, 0];
+/** the dimension of an expression, given each symbol's; throws when a sum or a function's argument doesn't fit */
+function dimsOf(n: Node, d: Map<string, number[]>): number[] {
+  const eqD = (a: number[], b: number[]) => a.every((x, i) => Math.abs(x - b[i]) < 1e-9);
+  switch (n.k) {
+    case 'num': return DNONE;
+    case 'sym': return d.get(n.n) ?? DNONE;
+    case 'add': { const ds = n.a.map(x => dimsOf(x, d)); for (const x of ds) if (!eqD(x, ds[0])) throw new Error(`a sum of ${unitFor(ds[0])} and ${unitFor(x)}`); return ds[0]; }
+    case 'mul': return n.a.map(x => dimsOf(x, d)).reduce((p, q) => p.map((v, i) => v + q[i]), DNONE);
+    case 'pow': {
+      const b = dimsOf(n.b, d), e = dimsOf(n.e, d); if (!eqD(e, DNONE)) throw new Error('a power with units');
+      if (eqD(b, DNONE)) return DNONE;
+      let ev: number; try { ev = compile(n.e, [])(); } catch { throw new Error('a power that depends on a quantity with units'); }
+      return b.map(v => v * ev);
+    }
+    case 'fn': {
+      if (n.f === 'abs') return dimsOf(n.a[0], d);
+      for (const a of n.a) if (!eqD(dimsOf(a, d), DNONE)) throw new Error(`${n.f} of something with units (${unitFor(dimsOf(a, d))})`);
+      return DNONE;
+    }
+    default: return DNONE;
+  }
+}
+const lawDimMap = (law: Law) => new Map(law.q.map(x => { const u = parseUnit(unitFromTex(x.unit)); return [x.id, u ? u[1] : DNONE] as [string, number[]]; }));
+/** problems with a law's units: every form and rearrangement must balance (used by the tests) */
+export function lawUnitProblems(law: Law): string[] {
+  const out: string[] = []; const d = lawDimMap(law);
+  for (const x of law.q) if (x.unit && !parseUnit(unitFromTex(x.unit))) out.push(`${x.id}: unit "${x.unit}" not understood`);
+  for (const f of [...law.forms, ...Object.values(law.solve)]) {
+    try { const [L, R] = sides(parsed(f)); const a = dimsOf(L, d), b = dimsOf(R, d); if (!a.every((v, i) => Math.abs(v - b[i]) < 1e-9)) out.push(`${f}: ${unitFor(a)} on the left, ${unitFor(b)} on the right`); }
+    catch (e: any) { out.push(`${f}: ${e.message}`); }
+  }
+  return out;
+}
+/** "T = 2\pi\sqrt{L/g}, L = 0.8\,\mathrm{m}": the given values after the law, in the law's slider units */
+export function lawGivens(m: LawMatch, parts: string[]): { values: Map<string, number>; warnings: string[] } | null {
+  const values = new Map<string, number>(), warnings: string[] = [];
+  for (const part of parts) {
+    const g = /^\s*(.+?)\s*=\s*(-?\d+(?:\.\d+)?)(?:\s*(?:\\times|\\cdot)\s*10\^\{?(-?\d+)\}?)?\s*(?:\\[,;: ]|~)?\s*(.*?)\s*$/.exec(part);
+    if (!g) return null;
+    let sym: Node; try { sym = parseLatex(physPrep(g[1]))[0]; } catch { return null; }
+    if (sym.k !== 'sym') return null;
+    const id = [...m.present].find(x => (m.aliases.get(x) ?? x) === (sym as any).n); if (!id) return null;
+    const q = Q(m.law, id); const v = +g[2] * (g[3] ? 10 ** +g[3] : 1);
+    if (id === m.target) { warnings.push(`${g[1]} is what the page works out, so the given value was left out`); continue; }
+    const ut = g[4] ? unitFromTex(g[4]) : '';
+    if (!ut) { values.set(id, v); continue; }
+    const pu = parseUnit(ut); if (!pu) { warnings.push(`"${g[4]}" isn't a unit I know: ${g[1]} was left at its usual value`); continue; }
+    const want = parseUnit(unitFromTex(q.unit)) ?? [1, DNONE];
+    if (!pu[1].every((x, i) => Math.abs(x - want[1][i]) < 1e-9)) { warnings.push(`${g[1]} should be ${dimName(want[1])} (${unitFor(want[1])}), but ${g[2]} ${ut} is ${dimName(pu[1])}: it was left at its usual value`); continue; }
+    values.set(id, v * pu[0] / (q.k ?? want[0]));
+  }
+  return { values, warnings };
+}
+/** set the sliders of a law page to the given values, widening a slider's range if a value lies outside it */
+export function applyGivens(code: string, m: LawMatch, values: Map<string, number>): string {
+  for (const [id, v] of values) {
+    const name = cn(id);
+    code = code.replace(new RegExp(`(\\b${name} = slider\\("${name}", )([^,]+), ([^,]+), ([^,]+),`), (_, pre, _d, lo, hi) => {
+      const a = Math.min(+lo, v), b = Math.max(+hi, v);
+      return `${pre}${+v.toPrecision(6)}, ${+a.toPrecision(6)}, ${+b.toPrecision(6)},`;
+    });
+  }
+  return code;
+}
