@@ -38,6 +38,19 @@ To change the format of any page, use **Page ▾** in the viewer. It rewrites th
 - **Undo** (Ctrl+Z) and **Clear**. Ink is saved with the page: in the `.lmdl` file (as one last `//@ink` comment line, which the editor hides and older versions simply skip), in share links, in the interactive HTML export (with an **Ink** button to hide it) and on top of the SVG export.
 - **● Record** films the viewer live, with your microphone if you tick *mic*: draw, orbit, play the timeline and talk, then press Stop to get an MP4 (or WebM).
 
+**Classroom mode.** Put questions on a page with `ask()`, then **Export ▾ → Run as a class** and send students the join link. They type a name and see the page with the questions for the slide they're on:
+```
+ask("What is f'(x)?", {answer: "2x\sin x + x^2\cos x"})        // an expression, checked by the algebra engine
+ask("Drag a until the vertex is at the origin", {slider: "a", answer: 0, tol: 0.05})
+ask("Which graph is f'?", {choices: ["A", "B", "C"], answer: "B"})
+ask("Sketch the tangent line at x = 1", {type: "ink"})              // students draw on the page
+```
+- Students can type plain math (`x(2 sin(x) + x cos(x))`) or LaTeX. Any equivalent form is right.
+- The **class dashboard** shows a grid of students and questions (✓, ✗, or ● for an answer to look at). Click a cell to see the answer, mark it right or wrong by hand, or **Show to class** (with or without the name) to put it on everyone's screen.
+- **Pacing**: *follow me* keeps students on your slide; *free* lets them move through the deck themselves, and the dashboard shows which slide each one is on. **Pause** covers students' screens. **Anonymize** hides names on the dashboard for projecting it. **Show ✓ ✗ to students** turns instant feedback on or off.
+- **Export CSV** saves every answer and a score per student, for a spreadsheet or gradebook.
+- It's peer-to-peer like live presenting: students' browsers connect straight to yours, and nothing is stored on a server. The answers stay in your browser: students get a copy of the page with every `answer:` blanked out, so write the options inside the `ask(…)` call. Keep the tab open while the class runs; a student who reloads rejoins with their answers.
+
 ---
 
 ## 1. Use it right away (no install)
@@ -315,7 +328,7 @@ src-tauri/    desktop wrapper (Rust): dialogs, file access, .lmdl (and older .bd
 src/sw-template.js + src/offline.ts  the web app's service worker (vite.config.ts fills in the file list at build time)
 src/inkfile.ts  how ink is written into and read back out of a .lmdl file
 src/pagefile.ts  page file names: .lmdl, and older .bd files that still open
-src/lang/extras.ts  slider, toggle, slide, notes, ode, odeat, spring, rand
+src/lang/extras.ts  slider, toggle, slide, notes, ask, ode, odeat, spring, rand
 src/lang/physics.ts  fbd, energybars and the lab tools (measure, labplot, fit, table, csv, …)
 src/lang/engine.ts, src/lang/mechanics.ts  the physics engine and world()
 src/lang/units.ts  quantities with units
@@ -324,12 +337,14 @@ src/ui/audio.ts  the audio trace
 src/model/laws.ts, src/model/lawpage.ts  the physics laws, how a typed law is recognised, and the page written for it
 src/ui/controls.ts, src/ui/present.ts  the slider panel; presenting and the presenter window
 src/live.ts   presenting live (PeerJS / WebRTC)
+src/class/    classroom mode: net.ts (teacher hub and student connection, swappable transport), check.ts (answer checking), redact.ts (the answer-free copy students get), ui.ts (dashboard and student card)
 src/render/tikz.ts, src/render/pdf.ts, src/import/tikz.ts  TikZ export, PDF export, TikZ / pgfplots import
 src/render/ar.ts  AR (WebXR on Android, Quick Look on iOS)
 src/hand/     handwriting → LaTeX (templates.json is built by scripts/hand-templates.mts)
 src/ui/writepad.ts  the handwriting pad
 tests/run.ts  auto-model corpus, calculus, physics laws, examples and templates (examples with sliders also run at every slider's extremes)
 tests/board-smoke.mjs  board mode in a real browser (`npm run test:board`; first time: `npx playwright install chromium`)
+tests/class-smoke.mjs  classroom mode with a teacher and two students (`npm run test:class`; CLASS_PEER=host:port/path uses your own PeerJS server)
 .github/workflows/  CI, desktop release builds, GitHub Pages
 ```
 

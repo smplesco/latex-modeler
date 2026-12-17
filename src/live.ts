@@ -13,7 +13,7 @@ type Msg = { t: 'hello'; key: string } | { t: 'doc'; doc: LiveDoc } | { t: 'stat
 declare global { interface Window { Peer?: any; LM_PEER_OPTS?: any } }
 
 let peerLoad: Promise<void> | null = null;
-function loadPeer(): Promise<void> {
+export function loadPeer(): Promise<void> {
   if (window.Peer) return Promise.resolve();
   return (peerLoad ??= new Promise((res, rej) => {
     const s = document.createElement('script'); s.src = PEERJS_URL; s.async = true;
@@ -23,16 +23,16 @@ function loadPeer(): Promise<void> {
     document.head.appendChild(s);
   }));
 }
-const peerOpts = () => Object.assign({ debug: 0 }, window.LM_PEER_OPTS || {});
-function randId(n: number) { const a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a, b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join(''); }
+export const peerOpts = () => Object.assign({ debug: 0 }, window.LM_PEER_OPTS || {});
+export function randId(n: number) { const a = new Uint8Array(n); crypto.getRandomValues(a); return Array.from(a, b => 'abcdefghijkmnpqrstuvwxyz23456789'[b % 32]).join(''); }
 
 /** one connection, with long messages split into pieces */
-class Link {
+export class Link {
   private parts = new Map<string, { n: number; got: number; a: string[] }>();
   constructor(public conn: any, private onMsg: (m: any) => void) {
     conn.on('data', (raw: any) => this.recv(raw));
   }
-  send(m: Msg) {
+  send(m: Msg | Record<string, any>) {
     if (!this.conn.open) return;
     const s = JSON.stringify(m);
     try {
@@ -119,7 +119,7 @@ export function parseWatch(hash: string): { id: string; key: string } | null {
   const m = /^#watch=(lm-[a-z0-9]{14})\.([a-z0-9]{10})$/.exec(hash.trim()); return m ? { id: m[1], key: m[2] } : null;
 }
 const num = (v: any, lo: number, hi: number) => typeof v === 'number' && isFinite(v) && v >= lo && v <= hi;
-function cleanState(s: any): LiveState | null {
+export function cleanState(s: any): LiveState | null {
   if (!s || typeof s !== 'object' || !num(s.slide, 0, 1000) || !num(s.t, 0, 1e6)) return null;
   const vals: Record<string, number> = {};
   if (s.vals && typeof s.vals === 'object') for (const [k, v] of Object.entries(s.vals).slice(0, 40)) if (typeof k === 'string' && k.length <= 40 && num(v, -1e9, 1e9)) vals[k] = v as number;

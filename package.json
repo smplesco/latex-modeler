@@ -14,7 +14,8 @@
     "tauri": "tauri",
     "build:player": "vite build --config vite.player.config.ts",
     "test:board": "node tests/board-smoke.mjs",
-    "test:tex": "node tests/tex-safety.mjs"
+    "test:tex": "node tests/tex-safety.mjs",
+    "test:class": "node tests/class-smoke.mjs"
   },
   "dependencies": {
     "@fontsource/inter": "^5.1.0",

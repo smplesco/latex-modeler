@@ -12,6 +12,9 @@ import { LAWS } from '../src/model/laws';
 import { lawUnitProblems } from '../src/model/lawpage';
 import { tracesOf } from '../src/ui/audio';
 import { recognizeLaw, lawPage } from '../src/model/lawpage';
+import { redactAnswers } from '../src/class/redact';
+import { sameExpr, checkAnswer } from '../src/class/check';
+import { classCSV } from '../src/class/net';
 
 const EXTRA = [
   'y = x^2', 'y = \\tan x', 'y = \\ln x', 'y = \\sqrt{x}', 'y = e^x', 'y = \\frac{1}{x}', 'y = |x - 1| + |x + 1|', 'y = \\lfloor x \\rfloor',
@@ -325,6 +328,28 @@ runHandTests((name, ok, info) => { n++; if (!ok) { fail++; console.log(`✗ hand
   const named = new Set([...section.matchAll(/<code>([\s\S]*?)<\/code>/g)].flatMap(m => unhtml(m[1]).match(/[A-Za-z_][A-Za-z0-9_]*/g) || []));
   const missing = [...BUILTIN_NAMES].filter(k => !named.has(k));
   check('every built-in name is documented', missing.length === 0, missing.join(', '));
+}
+// classroom mode: ask() questions, answer checking, and the copy students get (no answers)
+{
+  const check = (name: string, ok: boolean, info = '') => { n++; if (!ok) { fail++; console.log('✗ class     ' + name + (info ? ': ' + info : '')); } else console.log('✓ class     ' + name); };
+  const src = 'page("A4")\na = slider("a", 1, -3, 3)\nask("q", {answer: "2x"})\nslide("S")\nask("pick", {choices: ["A", "B"], answer: "B", id: "p"})\nask("drag", {slider: "a", answer: 2, tol: 0.1})\nask("draw", {type: "ink"})\nask("n", {answer: 0.5})\nask(\n  "multi", {\n    answer: "x^2 // not a comment", tol: 1\n  }\n)\n';
+  const ctx = runProgram(src, 0, { measure: () => 10 });
+  check('ask() collects questions with types and slides', JSON.stringify(ctx.asks.map(a => [a.id, a.type, a.slide])) === '[["q1","expr",-1],["p","choice",0],["q3","slider",0],["q4","ink",0],["q5","number",0],["q6","expr",0]]', JSON.stringify(ctx.asks.map(a => [a.id, a.type, a.slide])));
+  const red = redactAnswers(src);
+  check('the student copy keeps its line count', red.split('\n').length === src.split('\n').length);
+  check('the student copy has no answers', !/2x|"B"\}|: 2,|0\.5|x\^2/.test(red), red);
+  const rctx = runProgram(red, 0, { measure: () => 10 });
+  check('the student copy still runs, with the same questions', rctx.asks.length === 6 && rctx.asks.every(a => a.answer === undefined));
+  check('redaction skips strings, comments and other functions', redactAnswers('t = "ask(1, {answer: 2})" // ask("x", {answer: 3})\nmyask("x", {answer: 4})') === 't = "ask(1, {answer: 2})" // ask("x", {answer: 3})\nmyask("x", {answer: 4})');
+  for (const [a, b, want] of [['x^2*sin(x)', 'x^2\\sin x', true], ['2x\\sin x + x^2\\cos x', 'x(2sin(x)+x cos(x))', true], ['2x', '3x', false], ['y = 2x', '4x - 2y = 0', true], ['y = 2x', 'y = 3x', false], ['\\frac{1}{x}', 'x^{-1}', true], ['sqrt(x^2)', '|x|', true], ['e^{2x}', '(e^x)^2', true], ['x', 'y', false]] as [string, string, boolean][])
+    check(`${a} ${want ? '≡' : '≢'} ${b}`, sameExpr(a, b) === want);
+  const q = (o: any) => ({ id: 'q', text: '', slide: -1, line: 1, ...o });
+  check('number answers accept fractions', checkAnswer(q({ type: 'number', answer: 0.5 }), '1/2') === true && checkAnswer(q({ type: 'number', answer: 0.5 }), '0.51') === false);
+  check('slider answers use the tolerance', checkAnswer(q({ type: 'slider', answer: 2, tol: 0.1 }), 2.05) === true && checkAnswer(q({ type: 'slider', answer: 2, tol: 0.1 }), 2.2) === false);
+  check('choice, text, ink and unanswered questions', checkAnswer(q({ type: 'choice', answer: 'B' }), 'B') === true && checkAnswer(q({ type: 'text', answer: 'Newton' }), ' newton ') === true && checkAnswer(q({ type: 'ink' }), null) === null && checkAnswer(q({ type: 'expr' }), 'x') === null);
+  const students: any[] = [{ cid: 'a', name: '=HYPERLINK("x")', online: true, slide: 0, answers: { q1: { v: '2x', ok: true, at: 0 } } }];
+  const csv = classCSV(students, ctx.asks);
+  check('CSV escapes formulas and quotes', csv.split('\r\n')[1].startsWith('"\'=HYPERLINK(""x"")",2x,yes'), csv);
 }
 console.log('\nkinds:', kinds);
 console.log(`${n - fail}/${n} passed`);

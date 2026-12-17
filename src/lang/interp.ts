@@ -3,8 +3,8 @@ import { Qty, quantity } from './units';
 import { BdError, Vec, Mat, Closure, binop, truthy, typeName, isObj } from './values';
 import { lex, Parser } from './parser';
 import { makeBuiltins, PAGE_STYLES } from './builtins';
-import type { Control, Slide } from './extras';
-export type { Control, Slide };
+import type { Control, Slide, Ask } from './extras';
+export type { Control, Slide, Ask };
 
 export class Env {
   vars = new Map<string, any>();
@@ -37,6 +37,8 @@ export interface RunCtx {
   time?: number;
   /** slide() calls: the deck's slides; slideNo is the slide being run, slideWant the one being shown */
   slides: Slide[]; slideNo: number; slideWant: number;
+  /** ask() calls: questions for classroom mode */
+  asks: Ask[];
   call: (f: any, args: any[]) => any; pageStyle: () => any; measure?: (src: string) => number | null;
 }
 
@@ -158,7 +160,7 @@ export function runProgram(src: string, t: number, hooks: RunHooks = {}): RunCtx
   const ctx: RunCtx = {
     prims: [], page: { w: 210, h: 297, style: 'paper', stage: 'studio' }, defaults: { color: null, width: 0.25, size: 11 }, usesT: false, duration: null, cam: null,
     out: [], steps: 0, depth: 0, order: 0, line: 1, figs: 0, sites: [], frames: [], hooks: [], figMeta: {}, frameSeq: 0, role: null, overrides: hooks.overrides, call: null as any, pageStyle: null as any, measure: hooks.measure,
-    controls: [], controlValues: hooks.sliders, slides: [], slideNo: -1, slideWant: Math.max(0, Math.floor(hooks.slide ?? 0)),
+    controls: [], controlValues: hooks.sliders, slides: [], asks: [], slideNo: -1, slideWant: Math.max(0, Math.floor(hooks.slide ?? 0)),
   };
   // hooks.style draws the page as if it were on that paper (a figure placed on a dark board needs light ink)
   ctx.pageStyle = () => PAGE_STYLES[hooks.style && PAGE_STYLES[hooks.style] ? hooks.style : ctx.page.style];
@@ -194,6 +196,6 @@ export function tweakables(src: string): { name: string; value: number; line: nu
 }
 
 export const BUILTIN_NAMES = (() => {
-  const ctx: any = { prims: [], defaults: {}, pageStyle: () => ({}), call: () => null, frames: [], hooks: [], figMeta: {}, controls: [], slides: [] };
+  const ctx: any = { prims: [], defaults: {}, pageStyle: () => ({}), call: () => null, frames: [], hooks: [], figMeta: {}, controls: [], slides: [], asks: [] };
   return new Set(Object.keys(makeBuiltins(ctx)));
 })();
