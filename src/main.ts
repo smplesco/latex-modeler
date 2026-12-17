@@ -16,6 +16,7 @@ import { Tour } from './ui/tour';
 import { AudioTrace } from './ui/audio';
 import { Thumbs } from './ui/thumbs';
 import { Ink, type Stroke } from './render/ink';
+import { DragEdit } from './render/dragedit';
 import { ControlPanel } from './ui/controls';
 import { Presenter } from './ui/present';
 import { openWritePad } from './ui/writepad';
@@ -955,12 +956,13 @@ window.addEventListener('keydown', e => {
   if (mod && e.key.toLowerCase() === 'm') { e.preventDefault(); if (!current) home.focusEquation(); else { mIn.focus(); mIn.select(); } return; }
   if (mod && e.altKey && e.key.toLowerCase() === 'n') { e.preventDefault(); $('bNew').click(); return; }
   if (e.altKey && !mod && e.key.toLowerCase() === 't' && current) { e.preventDefault(); $('bListen').click(); return; }
-  if (e.key === 'Escape') { closeModal(); exportMenu.classList.remove('show'); lookPop.classList.remove('show'); $('bLook').classList.remove('on'); if (ink.on && !rec) setInk(false); }
+  if (e.key === 'Escape') { closeModal(); exportMenu.classList.remove('show'); lookPop.classList.remove('show'); $('bLook').classList.remove('on'); if (ink.on && !rec) setInk(false); if (dragEdit.on) setDrag(false); }
   if (!current) return;   // the start screen has no viewer shortcuts
   const typing = document.activeElement === editor.ta || document.activeElement === mIn || (document.activeElement as HTMLElement)?.tagName === 'SELECT';
   if (ink.on && mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); ink.undo(); return; }
   if (typing || mod || e.altKey) return;
   if (e.key === 'i' || e.key === 'I') { setInk(!ink.on); return; }
+  if (e.key === 'd' || e.key === 'D') { setDrag(!dragEdit.on); return; }
   if (ink.on && /^[phl]$/i.test(e.key)) { pickTool(({ p: 'pen', h: 'hl', l: 'laser' } as const)[e.key.toLowerCase() as 'p' | 'h' | 'l']); return; }
   if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
   else if (e.key === 'f' || e.key === 'F') $('bReset').click();
@@ -985,6 +987,7 @@ if (matchMedia('(pointer: coarse)').matches) inkBar.querySelector('.inote')!.tex
 ink.onChange = () => { const d = doc(); if (!d) return; d.ink = ink.strokes.length ? ink.strokes.map(s => ({ ...s, pts: s.pts.map(v => +v.toFixed(2)) })) : undefined; persist(); updateTabs(); live?.doc(); };
 function setInk(on: boolean) {
   if (on && !current) return;
+  if (on) setDrag(false);
   ink.setOn(on); inkBar.classList.toggle('show', on); $('bInk').classList.toggle('on', on); $('gl').classList.toggle('inking', on);
   if (on) { followCam = false; $('bCam').classList.remove('on'); syncSwatch(); }
 }
@@ -1009,6 +1012,60 @@ inkBar.querySelectorAll<HTMLElement>('[data-act]').forEach(b => b.onclick = () =
   else if (a === 'rec') rec ? stopRec() : startRec();
 });
 $('bInk').onclick = () => setInk(!ink.on);
+
+// ------------------------------------------------------------------ drag mode: drag the picture, the code changes
+let dragStart: string | null = null;
+const dragEdit = new DragEdit(viewer, {
+  source: () => editor.value,
+  sliders: () => doc()?.vals,
+  run: (src, vals) => {
+    try { const c = runProgram(src, tCur, { ...runHooks(), sliders: vals }); return { prims: c.prims, controls: c.controls }; }
+    catch { return null; }
+  },
+  apply: (src, vals, final, line) => {
+    const d = doc(); if (!d) return;
+    if (dragStart === null) dragStart = editor.value;
+    if (src !== editor.value) {
+      // while dragging: swap the text in place (keeping the scroll); the whole drag becomes one undo step at the end
+      const ta = editor.ta, st = ta.scrollTop, sl = ta.scrollLeft;
+      ta.value = src; editor.refresh(); ta.scrollTop = st; ta.scrollLeft = sl; editor.sync();
+    }
+    const valsChanged = JSON.stringify(vals ?? {}) !== JSON.stringify(d.vals ?? {});
+    if (valsChanged) d.vals = vals && Object.keys(vals).length ? { ...vals } : undefined;
+    d.text = editor.value;
+    compile(false);
+    if (valsChanged) live?.state();
+    if (!final) return;
+    const before = dragStart; dragStart = null;
+    if (before !== editor.value) {
+      // replay the change through the browser's editing command so Ctrl+Z undoes the whole drag
+      const after = editor.value; let a = 0, b = 0;
+      while (a < before.length && a < after.length && before[a] === after[a]) a++;
+      while (b < before.length - a && b < after.length - a && before[before.length - 1 - b] === after[after.length - 1 - b]) b++;
+      const ta = editor.ta, st = ta.scrollTop, had = document.activeElement;
+      ta.value = before;
+      let done = false;
+      if (!matchMedia('(pointer: coarse)').matches) {
+        try { ta.focus({ preventScroll: true }); ta.setSelectionRange(a, before.length - b); done = document.execCommand('insertText', false, after.slice(a, after.length - b)); } catch { done = false; }
+        if (had instanceof HTMLElement && had !== ta) had.focus({ preventScroll: true });
+      }
+      if (!done || ta.value !== after) ta.value = after;
+      editor.refresh(); ta.scrollTop = st; editor.sync();
+      d.text = editor.value; persist(); updateTabs();
+      clearTimeout(liveDocT); liveDocT = window.setTimeout(() => live?.doc(), 400);
+      if (line) editor.goTo(line);
+    } else persist();
+  },
+  click: (r, alt) => { const line = alt ? r.inner : r.line; editor.goTo(line); flashStatus(`line ${line}`); },
+  status: msg => flashStatus(msg),
+});
+function setDrag(on: boolean) {
+  if (on && (!current || doc()?.live)) return;
+  if (on) { setInk(false); if (playing) setPlaying(false); }
+  dragEdit.setOn(on); $('bDrag').classList.toggle('on', on); $('gl').classList.toggle('dragmode', on);
+  if (on) { followCam = false; $('bCam').classList.remove('on'); flashStatus('drag mode: drag a dot, corner, label or curve to change its numbers · right-drag turns the page'); }
+}
+$('bDrag').onclick = () => setDrag(!dragEdit.on);
 
 /* live recording: whatever happens in the viewer (orbiting, ink, the laser, the timeline playing), straight to a video file */
 let rec: { mr: MediaRecorder; chunks: Blob[]; mic: MediaStream | null; t0: number; timer: number; type: string } | null = null;

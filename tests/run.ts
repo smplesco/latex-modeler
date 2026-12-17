@@ -8,6 +8,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { joinInk, splitInk } from '../src/inkfile';
 import { importTikZ } from '../src/import/tikz';
 import { runHandTests } from './hand';
+import { dragResult } from './drag';
 import { LAWS } from '../src/model/laws';
 import { lawUnitProblems } from '../src/model/lawpage';
 import { tracesOf } from '../src/ui/audio';
@@ -326,6 +327,7 @@ runHandTests((name, ok, info) => { n++; if (!ok) { fail++; console.log(`✗ hand
   const missing = [...BUILTIN_NAMES].filter(k => !named.has(k));
   check('every built-in name is documented', missing.length === 0, missing.join(', '));
 }
+{ const d = dragResult(); n += d.n; fail += d.fail; console.log(`✓ drag      ${d.n - d.fail}/${d.n} drag-to-edit checks`); }
 console.log('\nkinds:', kinds);
 console.log(`${n - fail}/${n} passed`);
 if (fail) process.exit(1);
