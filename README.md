@@ -157,7 +157,9 @@ You can add a domain after a comma: `y = \sin x, \; x \in [0, 4\pi]` or `z = x^2
 The parser also accepts implicit multiplication (`2\pi r`, `xy`), `\sin^2 x`, `\sqrt[3]{x}`, `|x|`, `\lfloor x \rfloor`, `\binom{n}{k}`, `n!`, `\pm`, `cases`, matrices, finite `\sum` / `\prod`, `30^\circ`, and Unicode (π, θ, ², ≤).
 Calculus: definite and improper integrals (shaded area, animated Riemann sums, exact value when it recognises one, like √π or π²/6), accumulation functions `F(x) = \int_0^x f(t)\,dt` and indefinite integrals, limits (two-sided, one-sided `0^+`, at infinity, sequences), and infinite series (partial sums, convergence verdict, ratio test) including power series in x (partial-sum curves and radius of convergence).
 
-Not supported yet: double integrals, partial-derivative notation as input, complex numbers, higher-order ODEs.
+**Complex functions.** Type a function of z, such as `f(z) = \frac{z^2-1}{z^2+1}`, `w = \sin z`, `w = \Gamma(z)` or `w = \bar z`, and the page shows its domain colouring (the hue is the phase of f(z), zeros are black, poles white, and the bands step each time |f| doubles), the modulus surface |f(z)| coloured the same way, and the Riemann sphere, with the zeros, poles (with their order and residue) and the value at ∞ worked out. A multivalued function, such as `w = \sqrt{z^2-1}`, `w = z^{1/3}`, `w = \log z` or `w = \arcsin z`, also gets its **Riemann surface**: every sheet drawn over the plane and joined where going round a branch point carries one value into the next, with the branch points labelled. A complex number on its own (`e^{i\pi}`, `(1+2i)(3-i)`) is shown on an Argand diagram with its modulus, argument and polar form. `\Re`, `\Im`, `\arg` and `\overline{…}` are understood. In your own pages, `i` is built in, the maths functions take complex numbers, and `domaincolor`, `csurf`, `riemannsphere` and `riemannsurf` draw these figures; the Figure Explorer reads off f(z) under the mouse. See **Examples › Complex functions**.
+
+Not supported yet: double integrals, partial-derivative notation as input, higher-order ODEs.
 
 ### The start screen
 
@@ -320,6 +322,8 @@ src/lang/physics.ts  fbd, energybars and the lab tools (measure, labplot, fit, t
 src/lang/engine.ts, src/lang/mechanics.ts  the physics engine and world()
 src/lang/units.ts  quantities with units
 src/model/steps.ts, src/render/morph.ts  worked steps, and one formula turning into another
+src/lang/cpx.ts, src/lang/cplots.ts  complex numbers, domain colouring, modulus surfaces, the Riemann sphere and Riemann surfaces
+src/model/complex.ts, src/model/complexpage.ts  complex functions with every branch, their zeros, poles and branch points, and the page written for them
 src/ui/audio.ts  the audio trace
 src/model/laws.ts, src/model/lawpage.ts  the physics laws, how a typed law is recognised, and the page written for it
 src/ui/controls.ts, src/ui/present.ts  the slider panel; presenting and the presenter window

@@ -51,7 +51,7 @@ for (const input of [...MODEL_EXAMPLES.map(e => e.tex), ...EXTRA]) {
   }
 }
 // inputs that must fail gracefully with a readable message
-for (const input of ['e^{i\\pi}', '\\int_0^1 x^2', '\\iint_D x\\,dA', '\\lim x', 'y = ', '\\frac{1}{', 'y = \\foo x', "y'' = -y"]) {
+for (const input of ['\\int_0^1 x^2', '\\iint_D x\\,dA', '\\lim x', 'y = ', '\\frac{1}{', 'y = \\foo x', "y'' = -y"]) {
   n++;
   const r = autoModel(input);
   if (r.ok) { fail++; console.log(`✗ expected an error for ${input}`); }
@@ -304,6 +304,52 @@ runHandTests((name, ok, info) => { n++; if (!ok) { fail++; console.log(`✗ hand
   check('an ink line in the middle is just a comment', splitInk('//@ink []\npage("A4")\n').code === '//@ink []\npage("A4")\n');
   check('broken ink is left as code', splitInk(code + '//@ink [{oops\n').code === code + '//@ink [{oops\n');
   check('bad strokes are dropped', !splitInk(code + '//@ink [{"tool":"pen","color":"red;x","w":1,"pts":[1,2,3]},{"tool":"pen","color":"#000","w":1,"pts":[1,2]}]\n').ink);
+}
+// complex numbers and complex functions
+{
+  const check = (name: string, ok: boolean, info = '') => { n++; if (!ok) { fail++; console.log('✗ complex   ' + name + (info ? ': ' + info : '')); } else console.log('✓ complex   ' + name); };
+  const run = (src: string) => runProgram(src, 0, { measure: () => 10 });
+  const out = (expr: string) => run(`print(${expr})`).out[0]?.text;
+  check('arithmetic', out('(1 + 2*i) * (3 - i)') === '5 + 5i' && out('(1 + 2*i) / (1 - i)') === '-0.5 + 1.5i', out('(1 + 2*i) * (3 - i)'));
+  check('Euler: e^(iπ) = −1', out('exp(i * pi)') === '-1');
+  check('principal square root and log', out('sqrt(-4 + 0*i)') === '2i' && out('log(-1 + 0*i)') === '3.1416i' && out('(-8 + 0*i) ^ (1/3)') === '1 + 1.7321i');
+  check('plain numbers stay real', out('isnan(sqrt(-1))') === '1' && out('sqrt(4)') === '2' && out('iscomplex(sqrt(4))') === '0');
+  check('parts, modulus and argument', out('[re(3 + 4*i), im(3 + 4*i), abs(3 + 4*i), arg(i), conj(2 + i)]') === '[3, 4, 5, 1.5708, 2 - i]');
+  check('Γ(½) = √π for a complex argument', out('abs(gamma(complex(0.5, 0)) - sqrt(pi)) < 1e-9') === '1');
+  check('sin of an imaginary number', out('sin(i)') === '1.1752i');
+  check('i can still be a loop variable', out('sum(map(range(3), (i) => i))') === '3');
+  for (const [tex, k] of [['\\sqrt{z}', 2], ['z^{1/3}', 3], ['\\sqrt{z^2-1}', 2], ['\\sqrt{z}+\\sqrt{z-1}', 4], ['\\frac{z^2-1}{z^2+1}', 1]] as [string, number][])
+    check(`${tex} has ${k} sheet${k > 1 ? 's' : ''}`, +out(`sheets("${tex}")`) === k, out(`sheets("${tex}")`));
+  // the two sheets of √z continue into each other: walking once round 0 on one sheet lands on the other
+  check('√z: crossing the cut moves to the other sheet', out('[abs(branchval("\\sqrt{z}", -4 + 0.001*i, 0) - branchval("\\sqrt{z}", -4 - 0.001*i, 1)) < 0.01, abs(branchval("\\sqrt{z}", -4 + 0.001*i, 0) - branchval("\\sqrt{z}", -4 - 0.001*i, 0)) > 3]') === '[1, 1]');
+  // the Riemann surface of √z: one connected surface with no torn triangles
+  {
+    const ctx = run('R = frame3d((105, 150), 80, (-2, 2), (-2, 2), (-1.6, 1.6))\nriemannsurf(R, "\\sqrt{z}", {wire: 0})');
+    const mesh = ctx.prims.find((p: any) => p.kind === 'trimesh');
+    let worst = 0;
+    if (mesh) for (let t = 0; t < mesh.idx.length; t += 3) { const zs = [0, 1, 2].map(j => mesh.pos[3 * mesh.idx[t + j] + 2]); worst = Math.max(worst, Math.max(...zs) - Math.min(...zs)); }
+    check('Riemann surface of √z is drawn without tears', !!mesh && mesh.idx.length > 3 * 3000 && worst < 8, mesh ? `${mesh.idx.length / 3} triangles, worst step ${worst.toFixed(2)} mm` : 'no mesh');
+  }
+  // auto-model: pages for complex functions state the right zeros, poles and branch points
+  const facts = (tex: string) => { const r = autoModel(tex); if (!r.ok) return 'ERROR ' + r.error; try { run(r.code!); } catch (e: any) { return 'RUN ' + e.message; } return r.kind + ' ' + r.code!.split('\n').filter(l => l.startsWith('eq(')).join(' '); };
+  const want: [string, string, RegExp[]][] = [
+    ['f(z) = \\frac{z^2-1}{z^2+1}', 'complex', [/z = \\pm 1\\;\\; \\text\{simple\}/, /z = -i\\;\\; \\text\{simple\},\\; \\operatorname\{Res\} = -i/, /f\(z\) \\to 1/]],
+    ['f(z) = \\frac{1}{z^2(z-1)}', 'complex', [/z = 0\\;\\; \\text\{double\},\\; \\operatorname\{Res\} = -1/, /z = 1\\;\\; \\text\{simple\},\\; \\operatorname\{Res\} = 1/]],
+    ['w = \\sin z', 'complex', [/z = 0,\\; \\pm \\pi\\;\\; \\text\{simple\}/]],
+    ['f(z) = e^{1/z}', 'complex', [/Zeros.*none|none/]],
+    ['w = \\sqrt{z^2-1}', 'complex', [/z = \\pm 1/, /2\\; \\text\{values of w/]],
+    ['w = \\log z', 'complex', [/z = 1\\;\\; \\text\{simple\}/, /infinitely many/]],
+    ['w = \\Gamma(z)', 'complex', [/z = -2\\;\\; \\text\{simple\},\\; \\operatorname\{Res\} = \\frac\{1\}\{2\}/]],
+    ['w = \\bar{z}', 'complex', []],
+    ['e^{i\\pi}', 'cvalue', []],
+    ['(1+2i)(3-i)', 'cvalue', []],
+  ];
+  for (const [tex, kind, res] of want) {
+    const f = facts(tex);
+    check(`auto-model ${tex}`, f.startsWith(kind + ' ') && res.every(r => r.test(f)), f.slice(0, 300));
+  }
+  check('e^{iπ} is −1 on its page', /value\}\\quad \{-1\}"/.test(autoModel('e^{i\\pi}').code!));
+  check('z = x^2 + y^2 is still a surface', autoModel('z = x^2 + y^2').kind === 'surface');
 }
 // the file format spec (public/lmdl/index.html): its examples run, its ink sample reads back, and it names every built-in
 {

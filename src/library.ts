@@ -20,6 +20,7 @@ export const FOLDER_INFO: Folder[] = [
   { id: 'calculus', label: 'Calculus', section: 'maths', blurb: 'Riemann sums, solids of revolution, Taylor series' },
   { id: 'linear-algebra', label: 'Linear algebra', section: 'maths', blurb: 'matrices as maps, cross products' },
   { id: 'interactive', label: 'Sliders & decks', section: 'maths', blurb: 'pages you drag and present' },
+  { id: 'complex', label: 'Complex functions', section: 'maths', blurb: 'domain colouring, modulus surfaces, Riemann sphere and surfaces' },
   { id: 'steps', label: 'Equations that move', section: 'maths', blurb: 'worked solutions where each line turns into the next' },
   { id: 'motion', label: 'Motion', section: 'physics', blurb: 'velocity and acceleration, projectiles, relative velocity, drag' },
   { id: 'forces', label: 'Forces', section: 'physics', blurb: "Newton's laws, friction, slopes, pulleys, circular motion" },
