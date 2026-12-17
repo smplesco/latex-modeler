@@ -25,7 +25,7 @@ registerOffline();
 import type { ModelResult } from './model/generate';
 import { getPlatform, Platform } from './platform';
 import { REFERENCE } from './ui/reference';
-import { shareLink, readShare } from './share';
+import { shareLink, readShare, shareFragment, APP_URL } from './share';
 import { joinInk, splitInk, inkSVG } from './inkfile';
 import { record, supportedFormats, type RecFormat } from './render/record';
 import type { Explorer } from './explore/explorer';
@@ -668,6 +668,7 @@ async function doExport(kind: string) {
   if (!lastCtx) { toast('fix the errors first'); return; }
   if (kind === 'html') { await exportHTML(); return; }
   if (kind === 'share') { await exportShare(); return; }
+  if (kind === 'embed') { await exportEmbed(); return; }
   if (kind === 'live') { await startLive(); return; }
   if (kind === 'pdf') { await exportPDF(); return; }
   if (kind === 'usdz') {
@@ -754,7 +755,7 @@ async function buildStandaloneHTML(name: string, source: string, mode: 'full' | 
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(pageBase(name))} — LaTeX Modeler</title>
 <!-- Exported from LaTeX Modeler. ${mode === 'full' ? 'Everything needed is inside this file: open it in any modern browser, no internet required.' : 'Compact export: the LaTeX labels are pre-rendered inside this file; only new labels (e.g. after zooming in the explorer) need an internet connection.'} -->
-<!-- LaTeX Modeler player © smplesco, all rights reserved. Includes MathJax (Apache License 2.0, © The MathJax Consortium, https://www.mathjax.org) and three.js (MIT License, © three.js authors, https://threejs.org). The page content belongs to its author. -->
+<!-- LaTeX Modeler player © smplesco, free to redistribute unmodified under the LaTeX Modeler Player License (https://latexmodeler.app/licenses/PLAYER-LICENSE.txt). Includes MathJax (Apache License 2.0, © The MathJax Consortium, https://www.mathjax.org) and three.js (MIT License, © three.js authors, https://threejs.org). The page content belongs to its author. -->
 <script>window.MathJax={loader:{load:[]},svg:{fontCache:'none'},options:{enableMenu:false,renderActions:{assistiveMml:[]}},startup:{typeset:false}};</script>
 ${mode === 'full' ? `<script>${safe(mathjax)}</script>` : `<script>window.__TEX_SVG=${json(labels)};</script>`}
 <script>window.__LATEX_MODELER_DOC=${doc};</script>
@@ -919,6 +920,60 @@ async function exportShare() {
   $('xClose').onclick = closeModal;
   $('xOpen').onclick = () => window.open(url, '_blank');
   $('xCopy').onclick = async () => { try { await navigator.clipboard.writeText(url); toast('link copied'); } catch { inp.focus(); inp.select(); toast('press Ctrl+C to copy'); } };
+}
+// ---- embedding: the same page live in web pages, Quarto and Jupyter, and static in PDFs (see EMBEDDING.md)
+async function exportEmbed() {
+  const name = docName(), code = joinInk(editor.value, doc()?.ink);
+  let frag = '';
+  try { frag = await shareFragment(name, code); } catch { /* the iframe snippet is left out */ }
+  const inline = code.replace(/<\/(script)/gi, '<\\/$1').replace(/\n+$/, '');
+  const tabs: Record<string, { label: string; text: string; note: string }> = {
+    web: {
+      label: 'Web page',
+      text: `<script src="${APP_URL}player/embed.js" defer></script>\n\n<latex-modeler>\n<script type="text/lmdl">\n${inline}\n</script>\n</latex-modeler>`,
+      note: `Paste into any HTML page or blog post. Or save the page as <code>${esc(name)}</code> next to it and write <code>&lt;latex-modeler src="${esc(name)}"&gt;&lt;/latex-modeler&gt;</code>. Options: <code>height="420"</code>, <code>autoplay</code>, <code>t="2"</code>, <code>slide="3"</code>, <code>controls="none"</code>.`,
+    },
+    iframe: {
+      label: 'Iframe',
+      text: frag ? `<iframe src="${APP_URL}embed.html#${frag}" width="100%" height="480" style="border:0" allow="fullscreen" sandbox="allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads"></iframe>` : '',
+      note: 'For sites that allow iframes but not scripts (wikis, course pages, some site builders). The page is inside the link, so nothing is uploaded.',
+    },
+    quarto: {
+      label: 'Quarto',
+      text: `---\nfilters:\n  - latexmodeler\n---\n\n\`\`\`{.lmdl file="${name}" fig-cap="${pageBase(name)}"}\n\`\`\``,
+      note: `Add the extension to your project once (<code>quarto add smplesco/latex-modeler</code>) and save this page as <code>${esc(name)}</code> next to your <code>.qmd</code>. HTML and Reveal.js get the live figure; PDF, Word and Typst get a static vector figure. You can also write the page code straight inside the <code>{.lmdl}</code> block.`,
+    },
+    jupyter: {
+      label: 'Jupyter',
+      text: `# pip install "latexmodeler[static]"\nimport latexmodeler as lm\n\nfig = lm.Figure("${name}")\nfig                       # live in Jupyter, JupyterLab, Colab and VS Code\n# fig.save("${pageBase(name)}.pdf")   # static vector figure for a paper`,
+      note: `Save this page as <code>${esc(name)}</code> next to your notebook. <code>lm.Figure(code_string)</code> works too, and <code>lm.FigureWidget</code> redraws in place when Python changes its code. <code>offline=True</code> puts the whole viewer in the notebook so it works with no internet.`,
+    },
+    latex: {
+      label: 'LaTeX / PDF',
+      text: `% in the preamble: \\usepackage{graphicx}\n\\begin{figure}\n  \\centering\n  \\includegraphics[width=\\linewidth]{${pageBase(name)}.pdf}\n  \\caption{${pageBase(name)}}\n\\end{figure}`,
+      note: 'Download the vector PDF and put it next to your <code>.tex</code> file. To keep figures in step with their <code>.lmdl</code> files, run <code>latexmodeler render page.lmdl -o page.pdf</code> from the Python package in your build.',
+    },
+  };
+  const keys = Object.keys(tabs).filter(k => tabs[k].text);
+  modal(`<h3>Embed “${esc(pageBase(name))}”</h3>
+    <p style="margin:4px 0 10px;line-height:1.5">One page, live and 3D in web pages and notebooks, and a static vector figure in PDFs. The viewer is free to embed: see <a href="${APP_URL}licenses/PLAYER-LICENSE.txt" target="_blank" rel="noopener">its licence</a>.</p>
+    <div class="row" id="eTabs" style="justify-content:flex-start;gap:6px;margin:0 0 8px">${keys.map(k => `<button class="vbtn" data-k="${k}">${tabs[k].label}</button>`).join('')}</div>
+    <textarea id="eText" readonly spellcheck="false" style="width:100%;box-sizing:border-box;height:170px;font:12px var(--mono);padding:8px;background:#1b1b1b;color:#ddd;border:1px solid #444;border-radius:4px;resize:vertical;white-space:pre"></textarea>
+    <p id="eNote" style="margin:8px 0 10px;line-height:1.5;font-size:12.5px;color:#b9c3cd"></p>
+    <div class="row"><button class="vbtn" id="ePdf" style="display:none">Download PDF</button><button class="vbtn" id="eSvg" style="display:none">Download SVG</button><span></span><button class="vbtn" id="xClose">Close</button><button class="vbtn primary" id="eCopy">Copy</button></div>`);
+  const ta = $<HTMLTextAreaElement>('eText');
+  const show = (k: string) => {
+    ta.value = tabs[k].text; $('eNote').innerHTML = tabs[k].note;
+    document.querySelectorAll<HTMLElement>('#eTabs button').forEach(b => b.classList.toggle('primary', b.dataset.k === k));
+    $('ePdf').style.display = $('eSvg').style.display = k === 'latex' ? '' : 'none';
+  };
+  document.querySelectorAll<HTMLElement>('#eTabs button').forEach(b => b.onclick = () => show(b.dataset.k!));
+  show('web');
+  ta.onfocus = () => ta.select();
+  $('xClose').onclick = closeModal;
+  $('ePdf').onclick = () => exportPDF();
+  $('eSvg').onclick = () => { if (lastCtx) platform.exportFile(baseName() + '.svg', exportSVG(lastCtx, inkSVG(doc()?.ink, lastCtx.page.h)), 'image/svg+xml'); };
+  $('eCopy').onclick = async () => { try { await navigator.clipboard.writeText(ta.value); toast('copied'); } catch { ta.focus(); ta.select(); toast('press Ctrl+C to copy'); } };
 }
 /** open a share link from the address bar (on start-up, or pasted into an open app) */
 async function openShared(hash: string): Promise<boolean> {

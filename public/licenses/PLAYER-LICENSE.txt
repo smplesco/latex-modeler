@@ -1,0 +1,41 @@
+LaTeX Modeler Player License, version 1.0
+Copyright (c) 2026 smplesco. All rights reserved except as granted below.
+
+This license covers the LaTeX Modeler viewer: the files player.js, embed.js, render.js, embed.html and
+render.html as built and published by smplesco (the "Player"), including copies of them inside exported
+HTML pages and inside the latexmodeler Python package and the LaTeX Modeler Quarto extension.
+
+1. Permission. You may, free of charge, use the Player and copy and redistribute exact, unmodified copies of
+   it, on its own or as part of your own documents, notebooks, websites, papers, slides, course materials,
+   books, software packages or other works, whether they are free or commercial.
+
+2. Conditions.
+   a. Keep this license text, or a link to it, and the Player's copyright notices with every copy.
+   b. Do not modify, translate, adapt, decompile, reverse engineer or disassemble the Player, or make
+      derivative works of it, except to the extent the law expressly allows despite this condition.
+      Changing files' names or locations, minifying whitespace or compressing them for delivery is not
+      modification.
+   c. Do not sell or license the Player on its own, or as the main value of a product. Charging for a work
+      that includes the Player (a book, a course, an app) is fine.
+   d. Do not use the Player to build a product that replaces the LaTeX Modeler editor.
+   e. Do not remove or hide the "LaTeX Modeler" link in the Player's controls.
+
+3. Your content. Pages, figures and documents you make and show with the Player belong to you. This license
+   gives smplesco no rights in them.
+
+4. Third-party components. MathJax (Apache License 2.0) and three.js (MIT License) and the other components
+   listed in THIRD_PARTY_NOTICES.md are licensed under their own terms, which this license does not change.
+
+5. The LaTeX Modeler editor app and its source code are not covered by this license and stay all rights
+   reserved (see LICENSE).
+
+6. Termination. If you break these terms, your permission ends automatically. It comes back if you fix the
+   breach within 30 days of finding out about it, unless smplesco has told you in writing that it doesn't.
+
+7. No warranty. THE PLAYER IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING
+   BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+   NONINFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+   LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH
+   THE PLAYER OR THE USE OR OTHER DEALINGS IN THE PLAYER.
+
+For other uses, ask smplesco through GitHub (https://github.com/smplesco).

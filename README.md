@@ -244,6 +244,7 @@ Every plot frame on the page, and every hand-drawn 3D figure made with `onpage(.
     * **Compact (≈ 0.7–1 MB):** every label on the page is pre-rendered inside the file. Works offline; only brand-new labels (e.g. tick numbers after zooming in the explorer, or text that changes continuously while playing) fetch the LaTeX engine from the internet.
     * **Full (≈ 2.8 MB):** includes the whole LaTeX engine, so everything works offline, always.
     It can also be uploaded to itch.io (as an HTML project), GitHub Pages, Google Sites (Embed → code) or a learning platform that accepts HTML files.
+  * **Embed in a paper or notebook…:** snippets to put the page in a web page (`<latex-modeler>` or an iframe), a Quarto document, a Jupyter notebook or a LaTeX paper: live and 3D where HTML runs, a vector figure in PDFs. See [EMBEDDING.md](EMBEDDING.md).
   * **3D model (GLB):** the whole page as a 3D scene.
   * **3D model for AR (USDZ):** for iPhone and iPad AR Quick Look.
   * **Present live:** a link others open to follow along as you present.
@@ -299,8 +300,10 @@ src/
   geom/       ticks, colormaps, marching squares / tetrahedra
   render/     three.js viewer, MathJax glyph meshes, SVG export
   explore/    Figure Explorer (explorer.ts) and the ⤢ Explore buttons (chips.ts)
-  player.ts   the viewer-only build used inside exported .html files
+  player.ts   the viewer-only build used inside exported .html files and embedded figures (embed.html)
               (built to public/player/player.js by `npm run build:player`; dev and build run it for you)
+  embed/      <latex-modeler> for other web pages (element.ts → player/embed.js) and the static
+              renderer for papers (render.ts → player/render.js, run by render.html); see EMBEDDING.md
   editor/     code editor
   platform/   web.ts and tauri.ts: the only code that differs between browser and desktop
   examples/   example pages, one folder per topic (physics/<topic>/ and physics-tools/ too), shown on the start screen
@@ -329,6 +332,9 @@ src/render/ar.ts  AR (WebXR on Android, Quick Look on iOS)
 src/hand/     handwriting → LaTeX (templates.json is built by scripts/hand-templates.mts)
 src/ui/writepad.ts  the handwriting pad
 tests/run.ts  auto-model corpus, calculus, physics laws, examples and templates (examples with sliders also run at every slider's extremes)
+integrations/python/  the latexmodeler Python package: live figures in Jupyter, static SVG/PDF/PNG, a CLI
+_extensions/latexmodeler/  the Quarto extension ({.lmdl} blocks and the lmdl shortcode)
+tests/embed-smoke.mjs  embedded and static figures in a real browser (`npm run test:embed`)
 tests/board-smoke.mjs  board mode in a real browser (`npm run test:board`; first time: `npx playwright install chromium`)
 .github/workflows/  CI, desktop release builds, GitHub Pages
 ```
@@ -340,6 +346,10 @@ Everything runs locally: MathJax, fonts, three.js and the board libraries are bu
 ## License
 
 Copyright © 2026 smplesco. **All rights reserved.** This repository is public so the web version can be hosted on GitHub Pages, but no license is granted: you may not use, copy, modify or redistribute the code without written permission. See [`LICENSE`](LICENSE).
+
+Two exceptions, so pages can be embedded anywhere:
+- **The viewer** (the built `player.js`, `embed.js`, `render.js`, `embed.html` and `render.html`) is free to use and to redistribute unchanged, including inside your papers, notebooks and websites, under the [LaTeX Modeler Player License](public/licenses/PLAYER-LICENSE.txt).
+- **The integration wrappers** (the Python code in `integrations/python/` and the Quarto extension in `_extensions/latexmodeler/`) are MIT licensed.
 
 Pages you make with LaTeX Modeler, and the files you export from them, are yours.
 

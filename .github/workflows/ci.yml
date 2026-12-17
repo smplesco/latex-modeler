@@ -41,6 +41,43 @@ jobs:
         env:
           SB_CHROME: /usr/bin/google-chrome
 
+  # embedded figures (<latex-modeler>, embed.html) and static figures (render.html) in a real browser
+  embed:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm run test:embed
+        env:
+          SB_CHROME: /usr/bin/google-chrome
+
+  # the latexmodeler Python package, with the viewer bundled the way the published wheel has it
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+      - run: npm ci
+      - run: npm run build:python
+      - run: pip install "./integrations/python[static]"
+      - run: python -m unittest discover integrations/python/tests -v
+        env:
+          LATEXMODELER_CHROME: /usr/bin/google-chrome
+      - run: latexmodeler render src/examples/surfaces/saddle.lmdl -o saddle.pdf && head -c 5 saddle.pdf
+        env:
+          LATEXMODELER_CHROME: /usr/bin/google-chrome
+
   desktop-check:
     runs-on: windows-latest
     steps:
