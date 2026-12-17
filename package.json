@@ -15,6 +15,7 @@
     "build:player": "node scripts/build-player.mjs",
     "test:board": "node tests/board-smoke.mjs",
     "test:tex": "node tests/tex-safety.mjs",
+    "test:class": "node tests/class-smoke.mjs",
     "test:embed": "node tests/embed-smoke.mjs",
     "build:python": "npm run vendor && npm run build:player && node scripts/bundle-python.mjs",
     "test:vr": "node tests/vr-smoke.mjs"

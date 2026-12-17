@@ -366,6 +366,7 @@ primary    = NUMBER | STRING | "true" | "false" | NAME
   <tr><td class="sig"><code>slider(name, value, min, max, {step, label})</code></td><td>A number the reader can drag between <code>min</code> and <code>max</code> (0 and 1 by default). Gives <code>value</code> until the reader moves it.</td></tr>
   <tr><td class="sig"><code>toggle(name, value, {label})</code></td><td>A checkbox: <code>1</code> or <code>0</code></td></tr>
   <tr><td class="sig"><code>slide(title, {notes})</code>, <code>notes(text)</code></td><td>Start a slide; add speaker notes to the current slide</td></tr>
+  <tr><td class="sig"><code>ask(question, {type, answer, slider, choices, tol, id})</code></td><td>A question for students when the page is run as a class. <code>type</code> is <code>"expr"</code> (checked by the algebra engine), <code>"number"</code>, <code>"choice"</code> (with <code>choices</code>), <code>"slider"</code> (the student drags <code>slider</code> to the answer, within <code>tol</code>), <code>"ink"</code> (a drawing) or <code>"text"</code>. On a deck it belongs to the slide it is on. Draws nothing. Copies sent to students have <code>answer: ""</code> (no answer), so write the options inline.</td></tr>
 </tbody></table>
 <p>Control names must be unique within a page. The values a reader sets are kept by the application, not in the file.</p>
 

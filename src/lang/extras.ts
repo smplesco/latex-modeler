@@ -6,6 +6,10 @@ import { num, vec } from './builtins';
 
 export interface Control { name: string; label: string; kind: 'slider' | 'toggle'; min: number; max: number; step: number; value: number; def: number; line: number }
 export interface Slide { title: string; notes: string; line: number }
+/** a question for students in classroom mode: ask("Drag a until …", {type: "slider", slider: "a", answer: 2}) */
+export type AskType = 'expr' | 'number' | 'choice' | 'slider' | 'ink' | 'text';
+export interface Ask { id: string; text: string; type: AskType; answer?: string | number; slider?: string; tol?: number; choices?: string[]; /** the slide it's on (-1: every slide) */ slide: number; line: number }
+const ASK_TYPES: AskType[] = ['expr', 'number', 'choice', 'slider', 'ink', 'text'];
 
 export function extraBuiltins(ctx: any, add: (p: any, fig?: number) => any, ink: (o: any) => string, W: (o: any) => number, B: any): Record<string, any> {
   const m = Math;
@@ -46,6 +50,36 @@ export function extraBuiltins(ctx: any, add: (p: any, fig?: number) => any, ink:
     if (!ctx.slides.length) throw new Error('notes() belongs to a slide: call slide("Title") first');
     const cur: Slide = ctx.slides[ctx.slides.length - 1];
     cur.notes = (cur.notes ? cur.notes + '\n' : '') + String(s).slice(0, 5000); return null;
+  };
+
+  // ---- classroom mode: questions students answer (nothing is drawn; the class panel shows them)
+  const ask = (text: any, o: any = {}) => {
+    if (typeof text !== 'string' || !text.trim()) throw new Error('ask needs a question first, e.g. ask("What is the slope?", {answer: 2})');
+    if (!isObj(o)) throw new Error('ask: the options go in braces, e.g. ask("…", {type: "expr", answer: "2x"})');
+    const asks: Ask[] = ctx.asks ??= [];
+    if (asks.length >= 100) throw new Error('a page can have at most 100 questions');
+    const ans = o.answer === '' ? undefined : o.answer;   // "": no answer (students' copies of a class page have answer: "")
+    if (ans !== undefined && ans !== null && typeof ans !== 'string' && typeof ans !== 'number') throw new Error('ask: the answer must be a number or a string');
+    let type: AskType = o.type ?? (o.slider !== undefined ? 'slider' : Array.isArray(o.choices) ? 'choice' : typeof ans === 'number' ? 'number' : typeof ans === 'string' ? 'expr' : 'text');
+    if (!ASK_TYPES.includes(type)) throw new Error(`ask: type must be one of ${ASK_TYPES.map(t => '"' + t + '"').join(', ')}`);
+    const a: Ask = { id: '', text: text.slice(0, 500), type, slide: ctx.slides.length ? ctx.slides.length - 1 : -1, line: line() };
+    if (o.id !== undefined) { if (typeof o.id !== 'string' || !/^[A-Za-z0-9_-]{1,40}$/.test(o.id)) throw new Error('ask: id must be a short name like "q1"'); a.id = o.id; }
+    else a.id = 'q' + (asks.length + 1);
+    if (asks.some(x => x.id === a.id)) throw new Error(`there is already a question with id "${a.id}"`);
+    if (ans !== undefined && ans !== null) a.answer = typeof ans === 'string' ? ans.slice(0, 500) : ans;
+    if (o.tol !== undefined) a.tol = m.abs(num(o.tol, 'ask tolerance'));
+    if (type === 'slider') {
+      if (typeof o.slider !== 'string') throw new Error('ask: a slider question names its slider, e.g. {type: "slider", slider: "a", answer: 2}');
+      a.slider = o.slider.slice(0, 40);
+      if (a.answer !== undefined && typeof a.answer !== 'number') throw new Error('ask: a slider answer must be a number');
+    }
+    if (type === 'choice') {
+      if (!Array.isArray(o.choices) || o.choices.length < 2 || o.choices.length > 12) throw new Error('ask: a choice question needs 2 to 12 choices, e.g. {choices: ["A", "B"], answer: "A"}');
+      a.choices = o.choices.map((c: any) => String(c).slice(0, 200));
+      if (a.answer !== undefined && !a.choices!.includes(String(a.answer))) throw new Error(`ask: the answer "${a.answer}" isn't one of the choices`);
+      if (a.answer !== undefined) a.answer = String(a.answer);
+    }
+    asks.push(a); return null;
   };
 
   // ---- simulation
@@ -128,5 +162,5 @@ export function extraBuiltins(ctx: any, add: (p: any, fig?: number) => any, ink:
     }
     return shown;
   };
-  return { slider, toggle, slide, notes, ode, odeat, spring, rand, steps };
+  return { slider, toggle, slide, notes, ask, ode, odeat, spring, rand, steps };
 }

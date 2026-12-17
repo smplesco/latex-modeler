@@ -37,6 +37,7 @@
           <div data-x="html">Interactive HTML (3D) <small>one file, opens in any browser</small></div>
           <div data-x="embed">Embed in a paper or notebook… <small>web page, Quarto, Jupyter, LaTeX</small></div>
           <div data-x="live">Present live <small>others follow along in their browser</small></div>
+          <div data-x="class">Run as a class <small>students answer the page's questions; you see everyone's work</small></div>
           <div data-x="view">Current view as PNG <small>what you see</small></div>
           <div data-x="glb">3D model (GLB) <small>Blender, PowerPoint, 3D viewers</small></div>
           <div data-x="usdz">3D model for AR (USDZ) <small>iPhone and iPad Quick Look</small></div>
@@ -68,6 +69,7 @@
         <input type="range" id="slider" min="0" max="6" step="0.01" value="0" aria-label="time">
         <span id="tval">t = 0.00</span>
         <span id="slNav" title="Slides (PgUp / PgDn)" style="display:none"><button class="vbtn" id="slPrev" aria-label="Previous slide">‹</button><span id="slNum">1 / 1</span><button class="vbtn" id="slNext" aria-label="Next slide">›</button></span>
+        <button class="vbtn live" id="classChip" title="Your class is running: open the dashboard" style="display:none">● Class</button>
         <button class="vbtn live" id="liveChip" title="You are presenting live: see the link and who is watching" style="display:none">● Live</button>
         <button class="vbtn primary" id="bPresent" title="Present full screen, with a presenter window for your notes (F5)" style="display:none">▶ Present</button>
         <button class="vbtn" id="bLook" title="Page size, paper and the stage it sits on">Page ▾</button>

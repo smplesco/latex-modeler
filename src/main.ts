@@ -21,6 +21,9 @@ import { ControlPanel } from './ui/controls';
 import { Presenter } from './ui/present';
 import { openWritePad } from './ui/writepad';
 import { LiveHost, LiveViewer, parseWatch, type LiveState } from './live';
+import type { ClassHost, ClassClient } from './class/net';
+import type { TeacherPanel, StudentPanel } from './class/ui';
+import type { Ask } from './lang/extras';
 import { registerOffline } from './offline';
 registerOffline();
 import type { ModelResult } from './model/generate';
@@ -187,7 +190,8 @@ tabMenu.onclick = e => {
 };
 document.addEventListener('click', e => { if (!(e.target as HTMLElement).closest('#tabList')) tabMenu.classList.remove('show'); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape') tabMenu.classList.remove('show'); });
-function setHash(h: string) { try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch { /* ignore */ } }
+function setHash(h: string) { if (pupil) return;   // a student's address stays the class link, so a reload rejoins
+  try { history.replaceState(null, '', h ? '#' + h : location.pathname + location.search); } catch { /* ignore */ } }
 function openDoc(id: string) {
   const d = docs.find(x => x.id === id); if (!d) { showHome(); return; }
   const leaving = !current; current = id;
@@ -198,7 +202,7 @@ function openDoc(id: string) {
   setHash(slug(d.name));
   if (leaving) { viewer.resize(); editor.refresh(); }
   tCur = 0; firstFit = true; compile(true);
-  live?.doc(); live?.state();
+  sendDoc(); sendState();
 }
 // eslint-disable-next-line no-var
 var audioRef: { active: boolean; stop(): void } | undefined;   // set once the audio trace exists (showHome runs before that)
@@ -462,6 +466,7 @@ function compile(force: boolean) {
   if (!playing && !recordingNow) viewer.highlight(editorRecs());
   problems = [...warnings.map(w => ({ sev: 'w' as const, ...w })), ...modelWarnings.map(m => ({ sev: 'w' as const, line: 0, msg: m }))];
   lastCtx = ctx; usesT = ctx.usesT; output = ctx.out;
+  classCompiled(ctx.asks);
   duration = ctx.duration ?? 6; slider.max = String(duration); if (tCur > duration) tCur = duration;
   renderPanel();
   $('sObj').textContent = `${ctx.prims.length} marks`;
@@ -547,7 +552,7 @@ editor.ta.addEventListener('focus', () => { if (!hoverRec) viewer.highlight(edit
 let compileTimer = 0;
 editor.onChange = () => {
   const d = doc(); if (!d) return; d.text = editor.value; persist(); updateTabs();
-  clearTimeout(liveDocT); liveDocT = window.setTimeout(() => live?.doc(), 400);
+  clearTimeout(liveDocT); liveDocT = window.setTimeout(() => sendDoc(), 400);
   clearTimeout(compileTimer); compileTimer = window.setTimeout(() => compile(false), 260);
 };
 editor.onRun = () => compile(true);
@@ -671,6 +676,7 @@ async function doExport(kind: string) {
   if (kind === 'share') { await exportShare(); return; }
   if (kind === 'embed') { await exportEmbed(); return; }
   if (kind === 'live') { await startLive(); return; }
+  if (kind === 'class') { await startClass(); return; }
   if (kind === 'pdf') { await exportPDF(); return; }
   if (kind === 'usdz') {
     try { const { toUSDZ } = await import('./render/export3d'); const data = await toUSDZ(viewer.content); if (await platform.exportFile(baseName() + '.usdz', data, 'model/vnd.usdz+zip') && platform.kind === 'desktop') toast('exported ' + baseName() + '.usdz'); }
@@ -1039,7 +1045,7 @@ split.addEventListener('pointerdown', e => {
 // ------------------------------------------------------------------ ink, laser and live recording
 const inkBar = $('inkBar');
 if (matchMedia('(pointer: coarse)').matches) inkBar.querySelector('.inote')!.textContent = 'one finger draws · two fingers turn and zoom';
-ink.onChange = () => { const d = doc(); if (!d) return; d.ink = ink.strokes.length ? ink.strokes.map(s => ({ ...s, pts: s.pts.map(v => +v.toFixed(2)) })) : undefined; persist(); updateTabs(); live?.doc(); };
+ink.onChange = () => { const d = doc(); if (!d) return; d.ink = ink.strokes.length ? ink.strokes.map(s => ({ ...s, pts: s.pts.map(v => +v.toFixed(2)) })) : undefined; persist(); updateTabs(); sendDoc(); classInkChanged(); };
 function setInk(on: boolean) {
   if (on && !current) return;
   if (on) setDrag(false);
@@ -1089,7 +1095,7 @@ const dragEdit = new DragEdit(viewer, {
     if (valsChanged) d.vals = vals && Object.keys(vals).length ? { ...vals } : undefined;
     d.text = editor.value;
     compile(false);
-    if (valsChanged) live?.state();
+    if (valsChanged) sendState();
     if (!final) return;
     const before = dragStart; dragStart = null;
     if (before !== editor.value) {
@@ -1107,7 +1113,7 @@ const dragEdit = new DragEdit(viewer, {
       if (!done || ta.value !== after) ta.value = after;
       editor.refresh(); ta.scrollTop = st; editor.sync();
       d.text = editor.value; persist(); updateTabs();
-      clearTimeout(liveDocT); liveDocT = window.setTimeout(() => live?.doc(), 400);
+      clearTimeout(liveDocT); liveDocT = window.setTimeout(() => sendDoc(), 400);
       if (line) editor.goTo(line);
     } else persist();
   },
@@ -1170,7 +1176,7 @@ controls.onChange = (name, value) => {
   const d = doc(); if (!d) return;
   if (name === null) d.vals = undefined; else (d.vals ??= {})[name] = value;
   persist();
-  cancelAnimationFrame(slideRedraw); slideRedraw = requestAnimationFrame(() => { compile(false); live?.state(); });
+  cancelAnimationFrame(slideRedraw); slideRedraw = requestAnimationFrame(() => { compile(false); sendState(); pupilUI?.render(); });
 };
 /** the slides of the latest run, for the slide bar, the presenter window and live viewers */
 let slideList: { title: string; notes: string; line: number }[] = [];
@@ -1184,13 +1190,14 @@ function updateSlides(ctx: RunCtx) {
 }
 function setSlide(k: number, fromCursor = false) {
   const d = doc(); if (!d || !slideList.length) return;
+  if (pupil && pupil.settings.paced) return;   // in a paced class the teacher moves the slides
   k = Math.max(0, Math.min(slideList.length - 1, k)); if (k === (d.slide ?? 0)) return;
   d.slide = k; persist();
   compile(false);
   // each slide starts from its own camera (view() in the slide) or the flat page
   if (lastCtx?.cam) { setFollow(true); applyCam(); } else { setFollow(false); viewer.place(0, 0, 1); }
   if (!fromCursor && document.activeElement !== editor.ta) editor.goTo(slideList[k].line);
-  live?.state();
+  sendState(); classSlideChanged();
 }
 const presenter = new Presenter({
   slides: () => slideList,
@@ -1289,7 +1296,7 @@ async function startLive() {
 }
 $('liveChip').onclick = () => startLive();
 $('mWrite').onclick = () => openWritePad({ action: 'Model it', onUse: tex => { mIn.value = tex; modelIt(); } });
-viewer.onUserCamera = ((prev) => () => { prev(); live?.state(); })(viewer.onUserCamera);
+viewer.onUserCamera = ((prev) => () => { prev(); sendState(); if (pupil) pupilFollowCam = false; })(viewer.onUserCamera);
 
 /* watching someone else's page */
 let watching: LiveViewer | null = null, wFollow = true;
@@ -1336,6 +1343,138 @@ function stopWatching(keep: boolean) {
 $('wCopy').onclick = () => stopWatching(true);
 $('wLeave').onclick = () => stopWatching(false);
 
+// ------------------------------------------------------------------ classroom mode
+// The teacher runs a page as a class: students join with a link, answer the page's ask() questions, and the
+// teacher's dashboard shows everyone's work. Peer-to-peer like live presenting: the teacher's browser is the hub.
+let teach: ClassHost | null = null, teachUI: TeacherPanel | null = null, classDocId = '', classAsks: Ask[] = [];
+let pupil: ClassClient | null = null, pupilUI: StudentPanel | null = null, pupilFollowCam = true;
+/** the student's own strokes (the teacher's ink comes with the page and stays separate) */
+let pupilInk: Stroke[] = [], teacherInk: Stroke[] = [];
+function sendDoc() { live?.doc(); if (teach && current === classDocId) teach.doc(); }
+function sendState() { live?.state(); if (teach && current === classDocId) teach.state(); }
+function classCompiled(asks: Ask[]) {
+  if (teach && current === classDocId) {
+    const changed = JSON.stringify(asks) !== JSON.stringify(classAsks);
+    classAsks = asks;
+    if (changed) { teach.recheck(); teach.doc(); teachUI?.render(); }
+  }
+  pupilUI?.render();
+}
+function classSlideChanged() { if (teach && current === classDocId) teachUI?.render(); if (pupil) { pupil.where(doc()?.slide ?? 0); pupilUI?.render(); } }
+const strokeSig = (s: Stroke) => `${s.color}|${s.tool}|${s.slide ?? 0}|${s.pts.length}|${s.pts.slice(0, 6).join(',')}`;
+function classInkChanged() {
+  if (!pupil) return;
+  const theirs = new Set(teacherInk.map(strokeSig));
+  pupilInk = ink.strokes.filter(s => !theirs.has(strokeSig(s)));
+}
+function classShowEl() { let el = document.getElementById('classShow'); if (!el) { el = document.createElement('div'); el.id = 'classShow'; $('gl').appendChild(el); } return el; }
+async function copyText(t: string) { try { await navigator.clipboard.writeText(t); return true; } catch { return false; } }
+
+async function startClass() {
+  if (teach?.on) { if (current !== classDocId) openDoc(classDocId); teachUI?.toggle(true); return; }
+  const d = doc(); if (!d || d.live) { toast('open one of your own pages first'); return; }
+  if (pupil) { toast('leave the class you joined first'); return; }
+  const [{ ClassHost }, { TeacherPanel, renderShown }, { redactAnswers }] = await Promise.all([import('./class/net'), import('./class/ui'), import('./class/redact')]);
+  classDocId = d.id; classAsks = lastCtx?.asks ?? [];
+  const cd = () => docs.find(x => x.id === classDocId);
+  const host = new ClassHost({
+    doc: () => { const x = cd(); return { name: x?.name ?? docName(), source: redactAnswers(joinInk(x?.text ?? '', x?.ink)) }; },
+    state: (): LiveState => ({ slide: cd()?.slide ?? 0, t: +tCur.toFixed(3), playing, vals: {}, cam: current === classDocId ? camState() : null, ortho: viewer.isOrtho }),
+    asks: () => classAsks,
+  });
+  toast('starting the class…');
+  try { await host.start(); } catch (e: any) { toast(e.message || String(e)); return; }
+  teach = host;
+  teachUI = new TeacherPanel(host, {
+    asks: () => classAsks, slide: () => cd()?.slide ?? 0, slides: () => (current === classDocId ? slideList.length : 0),
+    page: () => (lastCtx && current === classDocId ? { w: lastCtx.page.w, h: lastCtx.page.h } : null),
+    copy: copyText, toast,
+    download: (name, text) => { platform.exportFile(name, new TextEncoder().encode(text), 'text/csv').catch((e: any) => toast('export failed: ' + (e?.message || e))); },
+    end: () => endClass(),
+  }, $('viewpane'));
+  host.onChange = () => {
+    const chip = $('classChip'); chip.style.display = ''; chip.textContent = `● Class · ${host.online}`;
+    teachUI?.render();
+    renderShown(classShowEl(), current === classDocId ? host.shown : null, () => host.show(null));
+  };
+  host.onChange();
+  teachUI.toggle(true);
+  if (!classAsks.length) toast('add questions with ask("…", {answer: …}) and they appear for students');
+}
+function endClass() {
+  if (!teach) return;
+  if (teach.students.size && !confirm('End the class? Students are disconnected and the answers are gone unless you exported them (Export CSV).')) return;
+  teach.stop(); teach = null; teachUI?.el.remove(); teachUI = null; classDocId = ''; classAsks = [];
+  $('classChip').style.display = 'none'; classShowEl().classList.remove('show');
+  toast('class ended');
+}
+$('classChip').onclick = () => { if (current !== classDocId) openDoc(classDocId); teachUI?.toggle(); };
+window.addEventListener('beforeunload', e => { if (teach?.students.size) { e.preventDefault(); e.returnValue = ''; } });
+
+/* joining someone's class */
+async function joinClass(target: { id: string; key: string }) {
+  let saved = ''; try { saved = localStorage.getItem('lm-class-name') || ''; } catch { /* ignore */ }
+  modal(`<h3>Join the class</h3><p style="margin:4px 0 10px;line-height:1.5">Your teacher sees your name next to your answers.</p>
+    <input id="xName" maxlength="40" autocomplete="name" placeholder="Your name" style="width:100%;box-sizing:border-box;padding:7px;background:#1b1b1b;color:#ddd;border:1px solid #444;border-radius:4px" value="${esc(saved)}">
+    <div class="row" style="margin-top:10px"><button class="vbtn" id="xNo">Cancel</button><button class="vbtn primary" id="xJoin">Join</button></div>`);
+  const inp = $<HTMLInputElement>('xName'); inp.focus();
+  const name = await new Promise<string | null>(res => {
+    $('xJoin').onclick = () => { const v = inp.value.replace(/[\u0000-\u001f<>]/g, '').trim(); if (v) res(v.slice(0, 40)); else inp.focus(); };
+    inp.onkeydown = e => { if (e.key === 'Enter') $('xJoin').click(); };
+    $('xNo').onclick = () => res(null);
+  });
+  closeModal();
+  if (!name) { setHash(''); showHome(); return; }
+  try { localStorage.setItem('lm-class-name', name); } catch { /* ignore */ }
+  const [{ ClassClient }, { StudentPanel, renderShown }, { splitInk: split }] = await Promise.all([import('./class/net'), import('./class/ui'), import('./inkfile')]);
+  $('app').classList.add('watching', 'classroom'); viewer.resize();
+  const c = new ClassClient(target, name); pupil = c;
+  const myDoc = () => docs.find(x => x.live);
+  pupilUI = new StudentPanel(c, {
+    slide: () => myDoc()?.slide ?? 0, slides: () => (myDoc() && current === myDoc()!.id ? slideList.length : 0),
+    go: k => setSlide(k),
+    slider: n => lastCtx?.controls.find(x => x.name === n)?.value,
+    myInk: () => { const k = myDoc()?.slide ?? 0; return pupilInk.filter(s => !slideList.length || (s.slide ?? 0) === k); },
+    draw: on => setInk(on), drawing: () => ink.on,
+    clearInk: () => { const k = myDoc()?.slide ?? 0; pupilInk = pupilInk.filter(s => slideList.length && (s.slide ?? 0) !== k); ink.set([...teacherInk, ...pupilInk]); const d = myDoc(); if (d) d.ink = ink.strokes.slice(); },
+    leave: keep => leaveClass(keep),
+    follow: () => { pupilFollowCam = true; if (lastState?.cam) setCamState(lastState.cam); },
+  }, $('gl'));
+  let lastState: LiveState | null = null;
+  c.onChange = () => { pupilUI?.render(); renderShown(classShowEl(), c.shown); };
+  c.onDoc = dd => {
+    const { code, ink: strokes } = split(dd.source);
+    let d = myDoc();
+    if (!d) { d = { id: 'live', name: dd.name, text: code, saved: code, live: true }; docs.push(d); }
+    d.name = dd.name; d.text = d.saved = code;
+    teacherInk = strokes ?? [];
+    d.ink = [...teacherInk, ...pupilInk];
+    if (current !== d.id) openDoc(d.id);
+    else { editor.value = code; ink.set(d.ink); compile(false); }
+  };
+  c.onState = st => {
+    lastState = st;
+    const d = myDoc(); if (!d || current !== d.id) return;
+    let redo = false;
+    if (c.settings.paced && (d.slide ?? 0) !== st.slide) { d.slide = st.slide; redo = true; if (!st.cam) viewer.place(0, 0, 1); }
+    if (c.settings.paced) { tCur = Math.min(st.t, duration); updateTime(); redo = redo || usesT; }
+    if (viewer.isOrtho !== st.ortho) { viewer.setOrtho(st.ortho); $('bOrtho').classList.toggle('on', st.ortho); }
+    if (redo) { compile(false); pupilUI?.render(); }
+    if (c.settings.paced && pupilFollowCam && st.cam) { followCam = false; setCamState(st.cam); }
+  };
+  c.join();
+}
+function leaveClass(keep: boolean) {
+  pupil?.leave(); pupil = null; setHash(''); pupilUI?.el.remove(); pupilUI?.pauseEl.remove(); pupilUI = null; classShowEl().classList.remove('show');
+  if (ink.on) setInk(false);
+  $('app').classList.remove('watching', 'classroom');
+  const d = docs.find(x => x.live);
+  if (d) { if (keep) { d.live = false; d.id = 'd' + Date.now().toString(36); d.saved = ''; d.ink = pupilInk.length ? pupilInk : undefined; current = d.id; openDoc(d.id); toast('saved as your own copy'); } else { docs = docs.filter(x => x !== d); showHome(); } }
+  else showHome();
+  pupilInk = []; teacherInk = [];
+  viewer.resize(); persist();
+}
+
 // ------------------------------------------------------------------ main loop
 let lastFrame = performance.now();
 /** everything but drawing: the timeline, ink fading, live presenting (the VR view calls this from its own loop) */
@@ -1344,6 +1483,7 @@ function advance(now: number) {
   if (playing) { let t = tCur + dt; if (t >= duration) t %= duration; setTime(t); viewer.dirty = true; }
   ink.tick(now);
   if (live?.viewers) live.state();   // throttled, and only sends when something changed
+  if (teach?.online) teach.state();
 }
 function frame(now: number) {
   requestAnimationFrame(frame);
@@ -1368,8 +1508,9 @@ async function boot() {
   let target = '';
   const shareHash = /^#s=/.test(location.hash) ? location.hash : '';
   const watchTarget = parseWatch(location.hash);
+  const classTarget = /^#class=/.test(location.hash) ? (await import('./class/net')).parseClass(location.hash) : null;
   if (init) { const ex = docs.find(d => d.path === init.path); if (ex) target = ex.id; else { const fd = fileDoc(init.name, init.text, init.path); const d: Doc = { id: 'f' + Date.now(), name: fd.name, text: fd.text, saved: fd.text, path: fd.path, ...fd.extra }; docs.push(d); target = d.id; } }
-  else if (!shareHash && !watchTarget) {
+  else if (!shareHash && !watchTarget && !classTarget) {
     let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* ignore */ }
     if (h) {
       const open = docs.find(d => slug(d.name) === h);
@@ -1379,10 +1520,11 @@ async function boot() {
   }
   renderPanel();
   viewer.resize();
-  if (watchTarget) startWatching(watchTarget);
+  if (classTarget) joinClass(classTarget);
+  else if (watchTarget) startWatching(watchTarget);
   else if (target) openDoc(target);
   else if (!current && !(shareHash && await openShared(shareHash))) showHome();
   requestAnimationFrame(frame);
-  (window as any).__bdraw = { get explorer() { return explorer; }, openExplore, chips, compile, setTime, viewer, get autoModel() { return modeller?.autoModel; }, modelIt, get problems() { return problems; }, get ctx() { return lastCtx; }, exportSVG: () => lastCtx && exportSVG(lastCtx), openDoc, docs: () => docs, editor, get live() { return live; }, setSlide, load: (c: string) => addDoc('test' + PAGE_EXT, c, undefined, c), showHome, home, thumbs, openExample };
+  (window as any).__bdraw = { get explorer() { return explorer; }, openExplore, chips, compile, setTime, viewer, get autoModel() { return modeller?.autoModel; }, modelIt, get problems() { return problems; }, get ctx() { return lastCtx; }, exportSVG: () => lastCtx && exportSVG(lastCtx), openDoc, docs: () => docs, editor, get live() { return live; }, get teach() { return teach; }, get pupil() { return pupil; }, setSlide, load: (c: string) => addDoc('test' + PAGE_EXT, c, undefined, c), showHome, home, thumbs, openExample };
 }
 boot().catch(e => { const l = $('loading'); if (l) l.innerHTML = `<div style="color:#f88;padding:20px">Failed to start: ${esc(String(e?.message || e))}</div>`; console.error(e); });
