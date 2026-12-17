@@ -464,7 +464,10 @@ export class Viewer {
   }
 
   // ---------------------------------------------------------------- scene building
+  /** counts rebuilds, so a copy of the scene (the VR view) knows when to refresh */
+  version = 0;
   build(ctx: RunCtx, warnings: { line: number; msg: string }[]) {
+    this.version++;
     for (const d of this.disposables) d.dispose();
     this.disposables = []; this.billboards = []; this.lineMats = []; this.picks = []; this.lit.clear(); this.dynObjs = []; this.lastDyn = '';
     this.content.clear();

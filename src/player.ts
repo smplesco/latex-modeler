@@ -11,6 +11,7 @@ import { Ink, type Stroke } from './render/ink';
 import { joinInk } from './inkfile';
 import { ControlPanel } from './ui/controls';
 import { PAGE_EXT, pageBase } from './pagefile';
+import { startVR, vrSupported, vrActive } from './render/vr';
 
 declare global { interface Window { __LATEX_MODELER_DOC?: { name: string; source: string; exported?: string; ink?: Stroke[] } } }
 
@@ -50,6 +51,7 @@ async function main() {
       <button class="bb" id="bpReset" title="Back to the flat page view (F)">Reset</button>
       <button class="bb on" id="bpInk" style="display:none" title="Show or hide the ink drawn on this page (I)">Ink</button>
       <button class="bb" id="bpExp" title="Open the first figure in the explorer (E)">Explore figures</button>
+      <button class="bb" id="bpVR" style="display:none" title="Step into this page with a VR headset: grab it with your hands or stand inside it">VR</button>
       <a class="bb" id="bpOpen" target="_blank" rel="noopener" style="display:none;text-decoration:none" title="Open a copy of this page in the LaTeX Modeler editor">Open in LaTeX Modeler ↗</a>
       <span class="sp"></span><small>made with LaTeX Modeler${doc.exported ? ' · ' + doc.exported : ''}</small>
     </div>
@@ -61,6 +63,7 @@ async function main() {
   if (matchMedia('(pointer: coarse)').matches) $('bpHint').innerHTML = 'drag to orbit · pinch to zoom · two-finger drag to pan<br>tap a figure\'s ⤢ button to explore it in 3D';
   await texReady();
   const viewer = new Viewer($('bpGl'));
+  let last = performance.now();
   let t = 0, duration = 6, usesT = false, playing = false, follow = true, ctx: RunCtx | null = null, first = true;
   const vals: Record<string, number> = {}; let slide = 0, nSlides = 0;
   const controls = new ControlPanel($('bpView'));
@@ -103,6 +106,12 @@ async function main() {
   $('bpPrev').onclick = () => go(slide - 1); $('bpNext').onclick = () => go(slide + 1);
   $('bpInk').onclick = () => { viewer.ink.visible = !viewer.ink.visible; $('bpInk').classList.toggle('on', viewer.ink.visible); viewer.dirty = true; };
   $('bpExp').onclick = () => { const f = chips.first(); if (f) explorer.openTarget(f); };
+  vrSupported().then(ok => { if (ok) $('bpVR').style.display = ''; });
+  $('bpVR').onclick = () => startVR(viewer, {
+    step: () => advance(performance.now()),
+    buttons: () => [{ id: 'play', label: playing ? '❚❚ Pause' : '▶ Play' }, ...(nSlides > 1 ? [{ id: 'prev', label: '‹' }, { id: 'next', label: '›' }] : [])],
+    press: id => { if (id === 'play') play(!playing); else if (id === 'prev') go(slide - 1); else if (id === 'next') go(slide + 1); },
+  }).catch(e => alert(e?.message || e)).finally(() => { last = performance.now(); viewer.dirty = true; });
   viewer.renderer.domElement.addEventListener('pointerdown', () => { if (follow && !playing) setFollow(false); });
   window.addEventListener('keydown', e => {
     if (explorer.isOpen || (e.target as HTMLElement).tagName === 'INPUT') return;
@@ -118,12 +127,14 @@ async function main() {
   onTexUpgrade(() => { compile(); explorer.refresh(); });
   // link to an editable copy (the page code travels inside the link; skipped for very large pages)
   shareFragment(doc.name, joinInk(doc.source, ink.strokes)).then(f => { if (f.length < 30000) { const a = $('bpOpen') as HTMLAnchorElement; a.href = APP_URL + '#' + f; a.style.display = ''; } }).catch(() => {});
-  let last = performance.now();
+  const advance = (now: number) => {
+    const dt = Math.min(0.1, Math.max(0, now - last) / 1000); last = now;
+    if (playing) { let nt = t + dt; if (nt >= duration) nt %= duration; setT(nt); viewer.dirty = true; }
+  };
   const loop = (now: number) => {
     requestAnimationFrame(loop);
-    const dt = Math.min(0.1, (now - last) / 1000); last = now;
-    if (explorer.isOpen) return;
-    if (playing) { let nt = t + dt; if (nt >= duration) nt %= duration; setT(nt); viewer.dirty = true; }
+    if (explorer.isOpen || vrActive()) return;
+    advance(now);
     viewer.tick(); chips.position();
   };
   requestAnimationFrame(loop);

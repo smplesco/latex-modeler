@@ -40,6 +40,10 @@ jobs:
       - run: npm run test:tex
         env:
           SB_CHROME: /usr/bin/google-chrome
+      # VR with an emulated Quest 3 and tracked hands (grab, resize, menu, writing in the air)
+      - run: npm run test:vr
+        env:
+          SB_CHROME: /usr/bin/google-chrome
 
   desktop-check:
     runs-on: windows-latest
