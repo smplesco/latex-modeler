@@ -1,6 +1,6 @@
 // A small computer-algebra core: expression trees, simplification, differentiation,
 // LaTeX / page-code printing and numeric compilation.
-import { gamma, fact, erf } from '../lang/builtins';
+import { gamma, fact, erf } from '../lang/special';
 
 export type Node =
   | { k: 'num'; v: number; paren?: boolean }
@@ -363,6 +363,7 @@ const FN_TEX: Record<string, string> = {
   sinh: '\\sinh', cosh: '\\cosh', tanh: '\\tanh', coth: '\\coth', sech: '\\operatorname{sech}', csch: '\\operatorname{csch}',
   asinh: '\\operatorname{arsinh}', acosh: '\\operatorname{arcosh}', atanh: '\\operatorname{artanh}',
   ln: '\\ln', log10: '\\log_{10}', log2: '\\log_{2}', sign: '\\operatorname{sgn}', erf: '\\operatorname{erf}', max: '\\max', min: '\\min', det: '\\det',
+  re: '\\operatorname{Re}', im: '\\operatorname{Im}', arg: '\\arg',
   gamma: '\\Gamma', sinc: '\\operatorname{sinc}', round: '\\operatorname{round}', norm: '\\operatorname{norm}',
 };
 const atomic = (n: Node) => n.k === 'sym' || (n.k === 'num' && n.v >= 0) || (n.k === 'fn' && ['abs', 'floor', 'ceil'].includes(n.f));
@@ -433,6 +434,7 @@ export function toTex(n: Node, prec = 0): string {
         case 'binom': return `\\binom{${toTex(n.a[0])}}{${toTex(n.a[1])}}`;
         case 'atan2': return `\\operatorname{atan2}\\left(${toTex(n.a[0])}, ${toTex(n.a[1])}\\right)`;
         case 'norm': return `\\left\\|${toTex(a)}\\right\\|`;
+        case 'conj': return `\\overline{${toTex(a)}}`;
       }
       const name = FN_TEX[n.f] ?? `\\operatorname{${n.f}}`;
       if (n.a.length > 1) return `${name}\\left(${n.a.map(x => toTex(x)).join(', ')}\\right)`;
@@ -524,6 +526,7 @@ const FN_NUM: Record<string, (...x: number[]) => number> = {
   abs: Math.abs, sign: Math.sign, floor: Math.floor, ceil: Math.ceil, round: Math.round, sqrt: Math.sqrt, cbrt: Math.cbrt,
   gamma, fact, erf, sinc: x => (x === 0 ? 1 : Math.sin(x) / x), max: Math.max, min: Math.min, atan2: Math.atan2,
   binom: (a, b) => fact(a) / (fact(b) * fact(a - b)), norm: Math.abs,
+  re: x => x, im: () => 0, arg: x => (x < 0 ? Math.PI : 0), conj: x => x,
 };
 function comp(n: Node, vars: string[], params: Record<string, number>): CF {
   switch (n.k) {
