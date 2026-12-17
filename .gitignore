@@ -6,3 +6,9 @@ src-tauri/gen
 *.log
 .DS_Store
 public/player/
+integrations/python/src/latexmodeler/_viewer/
+integrations/python/build/
+integrations/python/dist/
+*.egg-info/
+__pycache__/
+dist-python/
