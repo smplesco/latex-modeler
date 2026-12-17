@@ -1,0 +1,28 @@
+// Domain colouring — zeros and poles of a rational function; drag a to move a zero and watch the colours follow.
+page("A4 landscape", "paper")
+duration(6)
+
+tex("\textbf{Domain colouring}", (148.5, 196), {size: 18})
+tex("f(z) = \frac{(z - a)(z + 1)}{z^2 + 1}", (148.5, 184), {size: 13})
+line((20, 176), (277, 176), {width: 0.3})
+
+a = slider("a", 1, -2, 2, {step: 0.05, label: "the zero at z = a"})
+f(z) = (z - a) * (z + 1) / (z^2 + 1)
+
+// left: the colour of f(z) at every z. Hue = arg f(z), black = zero, white = pole, bands where |f| doubles
+D = frame2d((24, 36), (112, 112), (-2.5, 2.5), (-2.5, 2.5), {equal: true, grid: false, xlabel: "\mathrm{Re}\,z", ylabel: "\mathrm{Im}\,z"})
+domaincolor(D, f, {n: 160})
+for p in [(a, 0), (-1, 0)] { dot(D.map(p), {r: 1.2, color: "#111"}) }
+for p in [(0, 1), (0, -1)] { dot(D.map(p), {r: 1.2, color: "#111"})
+  dot(D.map(p), {r: 0.8, color: "#fff"}) }
+text("zeros", D.map((a, 0)) + (0, 4), {size: 8})
+text("poles", D.map((0, 1)) + (0, 4), {size: 8})
+// going once round a zero, the colours run through the whole rainbow once (anticlockwise); round a pole, backwards
+zt = polar(0.45, 2 * pi * t / 6) + complex(a, 0)
+dot(D.map((re(zt), im(zt))), {r: 1, color: "#1f6fd1"})
+tex("\arg f = " + fmt(arg(f(zt)), 2), D.map((re(zt), im(zt))) + (3, 3), {size: 8, anchor: "w", color: "#1f6fd1"})
+
+// right: the modulus surface |f(z)|, coloured the same way; the poles become chimneys
+M = frame3d((218, 98), 76, (-2.5, 2.5), (-2.5, 2.5), (0, 4), {labels: ["\mathrm{Re}\,z", "\mathrm{Im}\,z", "|f|"]})
+csurf(M, f, {n: 110})
+text("orbit the view: the zeros touch the floor, the poles go up and off the top", (218, 30), {size: 8, color: "#777"})

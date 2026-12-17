@@ -13,6 +13,13 @@ Terms of Service allow, does not grant any further rights.
 Pages that you create with LaTeX Modeler (your own .lmdl files, older .bd files,
 and the images, SVG and HTML files you export from them) belong to you.
 
+Exceptions:
+- The LaTeX Modeler viewer (the built files player.js, embed.js, render.js, embed.html and render.html) is
+  licensed under the LaTeX Modeler Player License in public/licenses/PLAYER-LICENSE.txt, which allows anyone
+  to use and redistribute it unmodified. Its source code stays covered by this notice.
+- The Python code in integrations/python/ and the Quarto extension in _extensions/latexmodeler/ are licensed
+  under the MIT License (see the LICENSE file in each).
+
 Third-party components included with this software are licensed under their
 own terms; see THIRD_PARTY_NOTICES.md and the public/licenses folder.
 

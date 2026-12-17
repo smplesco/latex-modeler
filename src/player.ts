@@ -6,14 +6,32 @@ import { Viewer } from './render/viewer';
 import { texReady, measureTex, onTexUpgrade } from './render/tex';
 import { Explorer } from './explore/explorer';
 import { FigureChips } from './explore/chips';
-import { APP_URL, shareFragment } from './share';
+import { APP_URL, shareFragment, readShare } from './share';
 import { Ink, type Stroke } from './render/ink';
-import { joinInk } from './inkfile';
+import { joinInk, splitInk } from './inkfile';
 import { ControlPanel } from './ui/controls';
 import { PAGE_EXT, pageBase } from './pagefile';
 import { startVR, vrSupported, vrActive } from './render/vr';
 
-declare global { interface Window { __LATEX_MODELER_DOC?: { name: string; source: string; exported?: string; ink?: Stroke[] } } }
+type PlayerDoc = { name: string; source: string; exported?: string; ink?: Stroke[] };
+/** embed mode: the player inside an iframe on someone else's page (embed.html), see EMBEDDING.md */
+type EmbedOpts = { t?: number; autoplay?: boolean; slide?: number; controls?: boolean };
+declare global { interface Window { __LATEX_MODELER_DOC?: PlayerDoc; __LATEX_MODELER_EMBED?: EmbedOpts } }
+
+/** embed options from embed.html's query string (?t=1.5&autoplay=1&slide=2&controls=0) */
+function embedOpts(): EmbedOpts | null {
+  if (window.__LATEX_MODELER_EMBED) return window.__LATEX_MODELER_EMBED;
+  if (!/\/embed(\.html)?$/.test(location.pathname)) return null;
+  const q = new URLSearchParams(location.search), num = (k: string) => { const v = q.get(k); return v !== null && isFinite(+v) ? +v : undefined; };
+  return { t: num('t'), slide: num('slide'), autoplay: q.get('autoplay') === '1', controls: q.get('controls') !== '0' };
+}
+/** a doc sent by the embedding page: {type: 'lmdl:doc', name, source} */
+function asDoc(d: any): PlayerDoc | null {
+  if (!d || d.type !== 'lmdl:doc' || typeof d.source !== 'string' || d.source.length > 1_000_000) return null;
+  const { code, ink } = splitInk(d.source);
+  const name = typeof d.name === 'string' && d.name.trim() ? d.name.trim().replace(/[\\/:*?"<>|]+/g, '-').slice(0, 80) : 'figure' + PAGE_EXT;
+  return { name, source: code, ink };
+}
 
 const CSS = `
 html,body{margin:0;height:100%;background:#202124;color:#d7dde4;font:13px Inter,system-ui,'Segoe UI',sans-serif;overflow:hidden}
@@ -32,13 +50,33 @@ html,body{margin:0;height:100%;background:#202124;color:#d7dde4;font:13px Inter,
 #bpHint{position:absolute;left:12px;bottom:12px;background:rgba(17,24,32,.75);color:#b9c3cd;padding:6px 10px;border-radius:6px;font-size:11.5px;line-height:1.5;pointer-events:none}
 #bpErr{position:absolute;inset:0;display:none;place-items:center;color:#ff9b9b;font:13px ui-monospace,monospace;white-space:pre-wrap;padding:30px}
 #bpLoad{position:absolute;inset:0;display:grid;place-items:center;color:#8d97a2}
+/* embed mode: no top bar; a slim control strip over the bottom of the figure that shows on hover */
+.emb #bpBar{position:absolute;left:8px;right:8px;bottom:8px;z-index:5;border:1px solid #2c2e33;border-radius:8px;background:rgba(23,24,27,.86);padding:5px 8px;gap:6px;opacity:0;transition:opacity .2s}
+.emb:hover #bpBar,.emb:focus-within #bpBar,.emb.touch #bpBar,.emb.anim #bpBar{opacity:1}
+.emb #bpBar b,.emb #bpBar small,.emb #bpHint{display:none}
+.emb #bpBar .lm{color:#8fd3ff;text-decoration:none;font-size:11.5px;white-space:nowrap}
+.emb #bpView{position:absolute;inset:0}
+.emb.nobar #bpBar{display:none}
 `;
 
 async function main() {
   const style = document.createElement('style'); style.textContent = CSS; document.head.appendChild(style);
-  const doc = window.__LATEX_MODELER_DOC ?? { name: 'page' + PAGE_EXT, source: 'page("A4")\ntex("\\\\text{No page embedded}", (105, 200))' };
+  const emb = embedOpts();
+  let d0: PlayerDoc | undefined = window.__LATEX_MODELER_DOC;
+  // embed.html gets its page from the link (#s=…, a share fragment) or from the embedding page (postMessage)
+  if (!d0 && emb && /^#s=/.test(location.hash)) {
+    try { const r = await readShare(location.hash); if (r) { const { code, ink } = splitInk(r.source); d0 = { name: r.name, source: code, ink }; } } catch { /* falls through to waiting */ }
+  }
+  if (!d0 && emb && window.parent !== window) {
+    d0 = await new Promise<PlayerDoc>(res => {
+      const on = (e: MessageEvent) => { const d = asDoc(e.data); if (d && e.source === window.parent) { removeEventListener('message', on); res(d); } };
+      addEventListener('message', on);
+      window.parent.postMessage({ type: 'lmdl:waiting' }, '*');
+    });
+  }
+  let doc: PlayerDoc = d0 ?? { name: 'page' + PAGE_EXT, source: 'page("A4")\ntex("\\\\text{No page embedded}", (105, 200))' };
   const title = pageBase(doc.name);
-  document.title = title + ' — LaTeX Modeler';
+  if (!emb) document.title = title + ' — LaTeX Modeler';
   document.body.innerHTML = `
   <div id="bp">
     <div id="bpBar">
@@ -53,13 +91,18 @@ async function main() {
       <button class="bb" id="bpExp" title="Open the first figure in the explorer (E)">Explore figures</button>
       <button class="bb" id="bpVR" style="display:none" title="Step into this page with a VR headset: grab it with your hands or stand inside it">VR</button>
       <a class="bb" id="bpOpen" target="_blank" rel="noopener" style="display:none;text-decoration:none" title="Open a copy of this page in the LaTeX Modeler editor">Open in LaTeX Modeler ↗</a>
-      <span class="sp"></span><small>made with LaTeX Modeler${doc.exported ? ' · ' + doc.exported : ''}</small>
+      <span class="sp"></span><small>made with LaTeX Modeler${doc.exported ? ' · ' + doc.exported : ''}</small>${emb ? '<a class="lm" id="bpLm" target="_blank" rel="noopener" href="' + APP_URL + '" title="Open this figure in LaTeX Modeler">LaTeX Modeler ↗</a>' : ''}
     </div>
     <div id="bpView"><div id="bpGl"></div>
       <div id="bpHint">drag to orbit · right-drag to pan · scroll to zoom<br>double-click a figure (or its ⤢ button) to explore it in 3D</div>
       <div id="bpErr"></div><div id="bpLoad">Loading…</div></div>
   </div>`;
   const $ = (id: string) => document.getElementById(id)!;
+  if (emb) {
+    $('bp').classList.add('emb'); if (emb.controls === false) $('bp').classList.add('nobar');
+    if (matchMedia('(pointer: coarse)').matches) $('bp').classList.add('touch');
+    $('bpOpen').remove();
+  }
   if (matchMedia('(pointer: coarse)').matches) $('bpHint').innerHTML = 'drag to orbit · pinch to zoom · two-finger drag to pan<br>tap a figure\'s ⤢ button to explore it in 3D';
   await texReady();
   const viewer = new Viewer($('bpGl'));
@@ -95,7 +138,7 @@ async function main() {
     if (usesT) compile(); if (follow) applyCam();
   };
   const setFollow = (f: boolean) => { follow = f; $('bpCam').classList.toggle('on', f); if (f) applyCam(); };
-  const play = (p: boolean) => { playing = p; $('bpPlay').textContent = p ? '❚❚' : '▶'; if (p && t >= duration - 1e-6) t = 0; };
+  const play = (p: boolean) => { playing = p; $('bpPlay').textContent = p ? '❚❚' : '▶'; $('bp').classList.toggle('anim', p); if (p && t >= duration - 1e-6) t = 0; };
   $('bpSl').oninput = () => setT(+($('bpSl') as HTMLInputElement).value);
   $('bpPlay').onclick = () => play(!playing);
   $('bpCam').onclick = () => setFollow(!follow);
@@ -126,7 +169,28 @@ async function main() {
   // compact export: when MathJax arrives for labels that weren't pre-typeset, redraw
   onTexUpgrade(() => { compile(); explorer.refresh(); });
   // link to an editable copy (the page code travels inside the link; skipped for very large pages)
-  shareFragment(doc.name, joinInk(doc.source, ink.strokes)).then(f => { if (f.length < 30000) { const a = $('bpOpen') as HTMLAnchorElement; a.href = APP_URL + '#' + f; a.style.display = ''; } }).catch(() => {});
+  const linkOpen = () => shareFragment(doc.name, joinInk(doc.source, ink.strokes)).then(f => {
+    if (emb) { const a = document.getElementById('bpLm') as HTMLAnchorElement | null; if (a) a.href = APP_URL + (f.length < 30000 ? '#' + f : ''); return; }
+    if (f.length < 30000) { const a = $('bpOpen') as HTMLAnchorElement; a.href = APP_URL + '#' + f; a.style.display = ''; }
+  }).catch(() => {});
+  linkOpen();
+  if (emb) {
+    // start where the embed asked: a slide, a time, playing
+    if (emb.slide && nSlides) go(Math.round(emb.slide) - 1);
+    if (emb.t) setT(emb.t);
+    if (emb.autoplay && (usesT || ctx?.cam)) play(true);
+    const tell = (m: object) => { if (window.parent !== window) window.parent.postMessage(m, '*'); };
+    tell({ type: 'lmdl:ready', w: ctx?.page.w, h: ctx?.page.h, error: ctx ? undefined : $('bpErr').textContent });
+    // the embedding page can send a new version of the page at any time (a notebook cell re-run, a live editor)
+    addEventListener('message', e => {
+      if (e.source !== window.parent) return;
+      const d = asDoc(e.data); if (!d) return;
+      doc = d; ink.set(d.ink); $('bpInk').style.display = ink.strokes.length ? '' : 'none';
+      $('bpErr').style.display = 'none'; first = !e.data.keepView; ctx = null;
+      compile(); if (t > duration) setT(0); linkOpen();
+      tell({ type: 'lmdl:ready', w: ctx?.page.w, h: ctx?.page.h, error: ctx ? undefined : $('bpErr').textContent });
+    });
+  }
   const advance = (now: number) => {
     const dt = Math.min(0.1, Math.max(0, now - last) / 1000); last = now;
     if (playing) { let nt = t + dt; if (nt >= duration) nt %= duration; setT(nt); viewer.dirty = true; }

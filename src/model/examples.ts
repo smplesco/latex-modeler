@@ -28,6 +28,8 @@ export const MODEL_EXAMPLES: { label: string; tex: string }[] = [
   { label: 'piecewise', tex: 'f(x) = \\begin{cases} x^2 & x < 0 \\\\ \\sqrt{x} & x \\ge 0 \\end{cases}' },
   { label: '± semicircles', tex: 'y = \\pm\\sqrt{4 - x^2}' },
   { label: 'quadratic', tex: 'x = \\frac{-b \\pm \\sqrt{b^2 - 4ac}}{2a}' },
+  { label: 'complex: zeros and poles', tex: 'f(z) = \\frac{z^2 - 1}{z^2 + 1}' },
+  { label: 'complex: Riemann surface', tex: 'w = \\sqrt{z^2 - 1}' },
   { label: 'area under a curve', tex: '\\int_{-1}^{2} x^3 - x\\,dx' },
   { label: 'Gaussian integral', tex: '\\int_{-\\infty}^{\\infty} e^{-x^2}\\,dx' },
   { label: 'accumulation function', tex: 'F(x) = \\int_0^x \\cos(t^2)\\,dt' },

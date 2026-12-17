@@ -32,6 +32,8 @@ page("A4", "lined", {stage: "desk"})
 
 To change the format of any page, use **Page ▾** in the viewer. It rewrites the `page(…)` line, so Ctrl+Z undoes it.
 
+**Drag the picture, the code changes.** Press **✥ Drag** (or D) in the viewer, then drag a dot, a corner, an arrow tip, a label, a curve or a surface. LaTeX Modeler finds the numbers in your code that made it (following them through variables, functions and frames) and rewrites them so the mark stays under the pointer. Dragging a point written as `(x, y)` or `(x, y, z)` changes that point; dragging a curve or surface changes the parameter that bends it (`a = 0.5` in `a * x^2`); a mark made from a slider moves the slider instead. Numbers that would move the whole figure (its origin or scale) are only used when nothing closer fits. The status bar shows the line being rewritten, the whole drag is one Ctrl+Z, a press without moving jumps to the code like a click, and right-drag still turns the page.
+
 **Ink and live recording.** Press **✎ Ink** (or I) in the viewer to draw on a page:
 - **Pen** in red, blue, green or black/white, and a **highlighter**. Strokes stick to what you draw on: the paper, or a 3D surface, and they turn with it as you orbit (right-drag still turns the page).
 - **Laser pointer**: a red trail that fades after a second, for pointing while you explain.
@@ -159,7 +161,9 @@ You can add a domain after a comma: `y = \sin x, \; x \in [0, 4\pi]` or `z = x^2
 The parser also accepts implicit multiplication (`2\pi r`, `xy`), `\sin^2 x`, `\sqrt[3]{x}`, `|x|`, `\lfloor x \rfloor`, `\binom{n}{k}`, `n!`, `\pm`, `cases`, matrices, finite `\sum` / `\prod`, `30^\circ`, and Unicode (π, θ, ², ≤).
 Calculus: definite and improper integrals (shaded area, animated Riemann sums, exact value when it recognises one, like √π or π²/6), accumulation functions `F(x) = \int_0^x f(t)\,dt` and indefinite integrals, limits (two-sided, one-sided `0^+`, at infinity, sequences), and infinite series (partial sums, convergence verdict, ratio test) including power series in x (partial-sum curves and radius of convergence).
 
-Not supported yet: double integrals, partial-derivative notation as input, complex numbers, higher-order ODEs.
+**Complex functions.** Type a function of z, such as `f(z) = \frac{z^2-1}{z^2+1}`, `w = \sin z`, `w = \Gamma(z)` or `w = \bar z`, and the page shows its domain colouring (the hue is the phase of f(z), zeros are black, poles white, and the bands step each time |f| doubles), the modulus surface |f(z)| coloured the same way, and the Riemann sphere, with the zeros, poles (with their order and residue) and the value at ∞ worked out. A multivalued function, such as `w = \sqrt{z^2-1}`, `w = z^{1/3}`, `w = \log z` or `w = \arcsin z`, also gets its **Riemann surface**: every sheet drawn over the plane and joined where going round a branch point carries one value into the next, with the branch points labelled. A complex number on its own (`e^{i\pi}`, `(1+2i)(3-i)`) is shown on an Argand diagram with its modulus, argument and polar form. `\Re`, `\Im`, `\arg` and `\overline{…}` are understood. In your own pages, `i` is built in, the maths functions take complex numbers, and `domaincolor`, `csurf`, `riemannsphere` and `riemannsurf` draw these figures; the Figure Explorer reads off f(z) under the mouse. See **Examples › Complex functions**.
+
+Not supported yet: double integrals, partial-derivative notation as input, higher-order ODEs.
 
 ### The start screen
 
@@ -246,6 +250,7 @@ Every plot frame on the page, and every hand-drawn 3D figure made with `onpage(.
     * **Compact (≈ 0.7–1 MB):** every label on the page is pre-rendered inside the file. Works offline; only brand-new labels (e.g. tick numbers after zooming in the explorer, or text that changes continuously while playing) fetch the LaTeX engine from the internet.
     * **Full (≈ 2.8 MB):** includes the whole LaTeX engine, so everything works offline, always.
     It can also be uploaded to itch.io (as an HTML project), GitHub Pages, Google Sites (Embed → code) or a learning platform that accepts HTML files.
+  * **Embed in a paper or notebook…:** snippets to put the page in a web page (`<latex-modeler>` or an iframe), a Quarto document, a Jupyter notebook or a LaTeX paper: live and 3D where HTML runs, a vector figure in PDFs. See [EMBEDDING.md](EMBEDDING.md).
   * **3D model (GLB):** the whole page as a 3D scene.
   * **3D model for AR (USDZ):** for iPhone and iPad AR Quick Look.
   * **Present live:** a link others open to follow along as you present.
@@ -301,8 +306,10 @@ src/
   geom/       ticks, colormaps, marching squares / tetrahedra
   render/     three.js viewer, MathJax glyph meshes, SVG export
   explore/    Figure Explorer (explorer.ts) and the ⤢ Explore buttons (chips.ts)
-  player.ts   the viewer-only build used inside exported .html files
+  player.ts   the viewer-only build used inside exported .html files and embedded figures (embed.html)
               (built to public/player/player.js by `npm run build:player`; dev and build run it for you)
+  embed/      <latex-modeler> for other web pages (element.ts → player/embed.js) and the static
+              renderer for papers (render.ts → player/render.js, run by render.html); see EMBEDDING.md
   editor/     code editor
   platform/   web.ts and tauri.ts: the only code that differs between browser and desktop
   examples/   example pages, one folder per topic (physics/<topic>/ and physics-tools/ too), shown on the start screen
@@ -322,6 +329,8 @@ src/lang/physics.ts  fbd, energybars and the lab tools (measure, labplot, fit, t
 src/lang/engine.ts, src/lang/mechanics.ts  the physics engine and world()
 src/lang/units.ts  quantities with units
 src/model/steps.ts, src/render/morph.ts  worked steps, and one formula turning into another
+src/lang/cpx.ts, src/lang/cplots.ts  complex numbers, domain colouring, modulus surfaces, the Riemann sphere and Riemann surfaces
+src/model/complex.ts, src/model/complexpage.ts  complex functions with every branch, their zeros, poles and branch points, and the page written for them
 src/ui/audio.ts  the audio trace
 src/model/laws.ts, src/model/lawpage.ts  the physics laws, how a typed law is recognised, and the page written for it
 src/ui/controls.ts, src/ui/present.ts  the slider panel; presenting and the presenter window
@@ -333,6 +342,9 @@ src/render/vrmath.ts  hand-grab and writing-pad maths for VR (tested in Node)
 src/hand/     handwriting → LaTeX (templates.json is built by scripts/hand-templates.mts)
 src/ui/writepad.ts  the handwriting pad
 tests/run.ts  auto-model corpus, calculus, physics laws, examples and templates (examples with sliders also run at every slider's extremes)
+integrations/python/  the latexmodeler Python package: live figures in Jupyter, static SVG/PDF/PNG, a CLI
+_extensions/latexmodeler/  the Quarto extension ({.lmdl} blocks and the lmdl shortcode)
+tests/embed-smoke.mjs  embedded and static figures in a real browser (`npm run test:embed`)
 tests/board-smoke.mjs  board mode in a real browser (`npm run test:board`; first time: `npx playwright install chromium`)
 tests/vr-smoke.mjs  VR in a real browser with an emulated Quest 3 and tracked hands (`npm run test:vr`, uses Meta's IWER emulator)
 .github/workflows/  CI, desktop release builds, GitHub Pages
@@ -345,6 +357,10 @@ Everything runs locally: MathJax, fonts, three.js and the board libraries are bu
 ## License
 
 Copyright © 2026 smplesco. **All rights reserved.** This repository is public so the web version can be hosted on GitHub Pages, but no license is granted: you may not use, copy, modify or redistribute the code without written permission. See [`LICENSE`](LICENSE).
+
+Two exceptions, so pages can be embedded anywhere:
+- **The viewer** (the built `player.js`, `embed.js`, `render.js`, `embed.html` and `render.html`) is free to use and to redistribute unchanged, including inside your papers, notebooks and websites, under the [LaTeX Modeler Player License](public/licenses/PLAYER-LICENSE.txt).
+- **The integration wrappers** (the Python code in `integrations/python/` and the Quarto extension in `_extensions/latexmodeler/`) are MIT licensed.
 
 Pages you make with LaTeX Modeler, and the files you export from them, are yours.
 

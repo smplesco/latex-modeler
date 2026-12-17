@@ -54,6 +54,7 @@ export function plotBuiltins(ctx: any, add: (p: any, fig?: number) => any, ink: 
   const P: Record<string, any> = {
     // ------------------------------------------------------------------ 2D frame
     frame2d: (origin: any, size: any, xr: any, yr: any, o: any = {}) => {
+      const o0 = ctx.order;                          // a fill drawn into the frame later (domaincolor) goes under its grid and axes
       let [ox, oy] = vec(origin, 'frame2d origin').v3(); let [w, h] = vec(size, 'frame2d size').v3();
       const [x0, x1] = r2(xr, 'x range'), [y0, y1] = r2(yr, 'y range');
       if (o.equal) {
@@ -66,7 +67,7 @@ export function plotBuiltins(ctx: any, add: (p: any, fig?: number) => any, ink: 
       const c = pal(); const axC = o.color ?? ink({}); const lblC = o.labelColor ?? c.label; const ls = o.labelSize ?? 8;
       const xt = o.piTicks || o.piX ? piTicks(x0, x1, m.max(3, m.floor(w / 15))) : niceTicks(x0, x1, m.max(3, m.round(w / 22)));
       const yt = o.piY ? piTicks(y0, y1, m.max(3, m.floor(h / 14))) : niceTicks(y0, y1, m.max(3, m.round(h / 16)));
-      const F = { kind: 'frame2', dim: 2, x0, x1, y0, y1, origin: V([ox, oy]), size: V([w, h]), fig,
+      const F = { kind: 'frame2', dim: 2, x0, x1, y0, y1, origin: V([ox, oy]), size: V([w, h]), fig, _o0: o0,
         map: (p: any) => V(raw(vec(p, 'map').v3()), fig), _raw: raw, _sx: sx, _sy: sy,
         _inv: (q: number[]) => [x0 + (q[0] - ox) / sx, y0 + (q[1] - oy) / sy, 0] };
       const inside = (x: number, y: number) => x >= x0 - 1e-12 && x <= x1 + 1e-12 && y >= y0 - 1e-12 && y <= y1 + 1e-12;
