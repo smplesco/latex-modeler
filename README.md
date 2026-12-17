@@ -139,6 +139,8 @@ The installers end up in `src-tauri\target\release\bundle\msi\` and `...\bundle\
 
 **AR.** On phones and tablets that support it, an **AR** button appears in the viewer: on Android (Chrome) the camera finds a table and a tap puts the page down, its 3D figures standing up off it; walk around it, and switch between table size and real size. On iPhone and iPad it opens in AR Quick Look. Export ▾ → **3D model for AR (USDZ)** saves the same model.
 
+**VR (Quest, Vision Pro, PC headsets).** In a browser that offers WebXR VR (Quest Browser, Safari on Apple Vision Pro, Chrome or Edge with a PC headset), a **VR** button appears in the viewer. The page floats in front of you at table size. Pinch (or squeeze a controller) to grab it: it moves and turns with your hand. Grab it with both hands and pull them apart or together to make it bigger or smaller, or turn it. On Vision Pro, look at something and pinch, as everywhere else. A menu off to your left has **Table** and **Room** (stand inside the page: a vector field or surface at room size), **▶ Play** and **‹ ›** for the timeline and slides, **✎ Write** and **Exit VR**. **Write** puts a pad in front of you: write an equation in the air with a pinch, as on paper, and the same handwriting reader as the Write pad reads it on your device and shows the LaTeX under the pad; **Model it** turns it into a page, which appears in the headset. Labels keep facing you and lines keep their width as you move. Someone watching a **live** presentation can press **VR** in the watch bar to follow it in a headset, and exported interactive HTML pages have a VR button too.
+
 **TikZ and pgfplots.** **Import TikZ…** on the start screen (or opening a `.tex` file) turns TikZ or pgfplots code into an editable page: lines, shapes, arcs, Bézier curves, grids, nodes, named coordinates, `\foreach`, plots, colours and arrows, and pgfplots axes with functions, coordinate lists, parametric curves, legends and `\addplot3` surfaces. Anything it can't convert is listed under Problems, never dropped silently. The other way, Export ▾ → **TikZ code** gives the page as a `tikzpicture` (labels as real LaTeX, 3D figures drawn back to front) that compiles with pdflatex, and **PDF** gives a vector PDF, one page per slide for a deck.
 
 ---
@@ -349,6 +351,8 @@ src/live.ts   presenting live (PeerJS / WebRTC)
 src/class/    classroom mode: net.ts (teacher hub and student connection, swappable transport), check.ts (answer checking), redact.ts (the answer-free copy students get), ui.ts (dashboard and student card)
 src/render/tikz.ts, src/render/pdf.ts, src/import/tikz.ts  TikZ export, PDF export, TikZ / pgfplots import
 src/render/ar.ts  AR (WebXR on Android, Quick Look on iOS)
+src/render/vr.ts  VR (WebXR on Quest, Vision Pro and PC headsets): grab, resize, room scale, writing in the air
+src/render/vrmath.ts  hand-grab and writing-pad maths for VR (tested in Node)
 src/hand/     handwriting → LaTeX (templates.json is built by scripts/hand-templates.mts)
 src/ui/writepad.ts  the handwriting pad
 tests/run.ts  auto-model corpus, calculus, physics laws, examples and templates (examples with sliders also run at every slider's extremes)
@@ -357,6 +361,7 @@ _extensions/latexmodeler/  the Quarto extension ({.lmdl} blocks and the lmdl sho
 tests/embed-smoke.mjs  embedded and static figures in a real browser (`npm run test:embed`)
 tests/board-smoke.mjs  board mode in a real browser (`npm run test:board`; first time: `npx playwright install chromium`)
 tests/class-smoke.mjs  classroom mode with a teacher and two students (`npm run test:class`; CLASS_PEER=host:port/path uses your own PeerJS server)
+tests/vr-smoke.mjs  VR in a real browser with an emulated Quest 3 and tracked hands (`npm run test:vr`, uses Meta's IWER emulator)
 .github/workflows/  CI, desktop release builds, GitHub Pages
 ```
 
