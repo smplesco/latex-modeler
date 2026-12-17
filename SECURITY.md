@@ -108,6 +108,9 @@ Things I especially want to hear about:
 - **AR.** On Android the camera feed goes to the browser's AR system to find a
   surface; LaTeX Modeler never sees or records it. On iPhone and iPad the page is
   handed to the system's AR Quick Look as a model file made on your device.
+- **VR.** The headset's head and hand positions go only to the page running on
+  your device, to place the page and follow your hands; they are not recorded or
+  sent anywhere. Handwriting in the air is read on your device, like the Write pad.
 - **The presenter window** is a second window of this same page (the browser may
   ask you to allow pop-ups); it shows nothing that isn't already in the page.
 - **Board tabs.** A board opened from the start screen runs in a frame from this

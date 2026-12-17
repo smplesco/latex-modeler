@@ -13,6 +13,8 @@ import { LAWS } from '../src/model/laws';
 import { lawUnitProblems } from '../src/model/lawpage';
 import { tracesOf } from '../src/ui/audio';
 import { recognizeLaw, lawPage } from '../src/model/lawpage';
+import * as THREE from 'three';
+import { oneHand, twoHands, padFacing, onPad, fromPad } from '../src/render/vrmath';
 
 const EXTRA = [
   'y = x^2', 'y = \\tan x', 'y = \\ln x', 'y = \\sqrt{x}', 'y = e^x', 'y = \\frac{1}{x}', 'y = |x - 1| + |x + 1|', 'y = \\lfloor x \\rfloor',
@@ -374,6 +376,39 @@ runHandTests((name, ok, info) => { n++; if (!ok) { fail++; console.log(`✗ hand
   check('every built-in name is documented', missing.length === 0, missing.join(', '));
 }
 { const d = dragResult(); n += d.n; fail += d.fail; console.log(`✓ drag      ${d.n - d.fail}/${d.n} drag-to-edit checks`); }
+// VR: grabbing with one or two hands, and the air-writing pad
+{
+  const check = (name: string, ok: boolean, info = '') => { n++; if (!ok) { fail++; console.log('✗ vr        ' + name + (info ? ': ' + info : '')); } else console.log('✓ vr        ' + name); };
+  const V = (x: number, y: number, z: number) => new THREE.Vector3(x, y, z);
+  const near = (a: THREE.Vector3, b: THREE.Vector3) => a.distanceTo(b) < 1e-9;
+  const start = { pos: V(0, 1, -0.6), quat: new THREE.Quaternion(), scale: 0.002 };
+  const q0 = new THREE.Quaternion();
+  // a point on the model, in world space, for a model transform
+  const world = (x: { pos: THREE.Vector3; quat: THREE.Quaternion; scale: number }, local: THREE.Vector3) => local.clone().multiplyScalar(x.scale).applyQuaternion(x.quat).add(x.pos);
+  const still = oneHand(start, { pos: V(0.1, 1, -0.4), quat: q0 }, { pos: V(0.1, 1, -0.4), quat: q0 });
+  check('a hand that does not move leaves the page where it is', near(still.pos, start.pos) && still.quat.angleTo(start.quat) < 1e-9);
+  const moved = oneHand(start, { pos: V(0.1, 1, -0.4), quat: q0 }, { pos: V(0.3, 1.2, -0.4), quat: q0 });
+  check('one hand moves the page with it', near(moved.pos, V(0.2, 1.2, -0.6)) && moved.scale === start.scale);
+  const turn = new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), Math.PI / 2);
+  const h = V(0, 1, -0.6), turned = oneHand(start, { pos: h, quat: q0 }, { pos: h, quat: turn });
+  const tip = world(turned, V(100, 0, 0));
+  check('turning the hand turns the page about the hand', near(turned.pos, start.pos) && near(tip, V(0, 1, -0.6 - 0.2)), tip.toArray().join());
+  const a0 = V(-0.1, 1, -0.5), b0 = V(0.1, 1, -0.5), grabbed = V(0, 1, -0.5);
+  const local = world({ pos: V(0, 0, 0), quat: q0, scale: 1 }, grabbed.clone().sub(start.pos).divideScalar(start.scale));
+  const big = twoHands(start, a0, b0, V(-0.2, 1, -0.5), V(0.2, 1, -0.5));
+  check('pulling the hands apart doubles the size', Math.abs(big.scale - 2 * start.scale) < 1e-12);
+  check('the point between the hands stays put on the page', near(world(big, local), grabbed));
+  const spun = twoHands(start, a0, b0, V(0, 1, -0.6), V(0, 1, -0.4));
+  check('turning both hands turns the page', Math.abs(spun.quat.angleTo(start.quat) - Math.PI / 2) < 1e-9 && near(world(spun, local), grabbed));
+  check('size stays within limits', twoHands(start, a0, b0, V(0, 1, -0.5), V(1e-3, 1, -0.5), 1e-3, 1).scale === 1e-3);
+  const pad = padFacing(V(0, 1.6, 0), V(0, -0.3, -1));
+  check('the writing pad is in front of you and upright', near(pad.origin, V(0, 1.48, -0.55)) && near(pad.up, V(0, 1, 0)) && near(pad.right, V(1, 0, 0)));
+  const p = onPad(pad, V(0.05, 1.48 - 0.02, -0.55 + 0.03));
+  check('a point in the air lands on the pad in millimetres, y down', Math.abs(p[0] - 50) < 1e-9 && Math.abs(p[1] - 20) < 1e-9);
+  check('and comes back on the pad surface', Math.abs(onPad(pad, fromPad(pad, p))[0] - 50) < 1e-9 && Math.abs(fromPad(pad, p, 0).z + 0.55) < 1e-9);
+  const side = padFacing(V(1, 1.6, 2), V(1, 0, 0));
+  check('a pad to your right faces you', near(side.origin, V(1.55, 1.48, 2)) && near(side.right, V(0, 0, 1)));
+}
 console.log('\nkinds:', kinds);
 console.log(`${n - fail}/${n} passed`);
 if (fail) process.exit(1);
