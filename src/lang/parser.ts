@@ -3,11 +3,12 @@ import { BdError } from './values';
 import { isUnitName } from './units';
 
 export const KEYWORDS = new Set(['for', 'in', 'if', 'else', 'true', 'false']);
-export type Tok = { type: string; value: any; line: number };
+/** at / end: where a number sits in the source (drag-to-edit rewrites it there) */
+export type Tok = { type: string; value: any; line: number; at?: number; end?: number };
 
 export function lex(src: string): Tok[] {
   const toks: Tok[] = []; let i = 0, line = 1; const stack: string[] = [];
-  const push = (type: string, value: any, l = line) => toks.push({ type, value, line: l });
+  const push = (type: string, value: any, l = line) => toks.push({ type, value, line: l, at: i });
   const two = ['==', '!=', '<=', '>=', '&&', '||', '=>', '..'];
   while (i < src.length) {
     const c = src[i];
@@ -17,7 +18,7 @@ export function lex(src: string): Tok[] {
     if (c === '/' && src[i + 1] === '*') { i += 2; while (i < src.length && !(src[i] === '*' && src[i + 1] === '/')) { if (src[i] === '\n') line++; i++; } i += 2; continue; }
     if (/[0-9]/.test(c) || (c === '.' && /[0-9]/.test(src[i + 1]) && src[i - 1] !== '.')) {
       const m = /^(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?/.exec(src.slice(i))!;
-      push('num', parseFloat(m[0])); i += m[0].length; continue;
+      push('num', parseFloat(m[0])); toks[toks.length - 1].end = i + m[0].length; i += m[0].length; continue;
     }
     if (c === '"') {
       const start = line; let j = i + 1, s = '';

@@ -32,6 +32,8 @@ page("A4", "lined", {stage: "desk"})
 
 To change the format of any page, use **Page ▾** in the viewer. It rewrites the `page(…)` line, so Ctrl+Z undoes it.
 
+**Drag the picture, the code changes.** Press **✥ Drag** (or D) in the viewer, then drag a dot, a corner, an arrow tip, a label, a curve or a surface. LaTeX Modeler finds the numbers in your code that made it (following them through variables, functions and frames) and rewrites them so the mark stays under the pointer. Dragging a point written as `(x, y)` or `(x, y, z)` changes that point; dragging a curve or surface changes the parameter that bends it (`a = 0.5` in `a * x^2`); a mark made from a slider moves the slider instead. Numbers that would move the whole figure (its origin or scale) are only used when nothing closer fits. The status bar shows the line being rewritten, the whole drag is one Ctrl+Z, a press without moving jumps to the code like a click, and right-drag still turns the page.
+
 **Ink and live recording.** Press **✎ Ink** (or I) in the viewer to draw on a page:
 - **Pen** in red, blue, green or black/white, and a **highlighter**. Strokes stick to what you draw on: the paper, or a 3D surface, and they turn with it as you orbit (right-drag still turns the page).
 - **Laser pointer**: a red trail that fades after a second, for pointing while you explain.
