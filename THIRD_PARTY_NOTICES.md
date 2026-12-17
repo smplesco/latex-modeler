@@ -20,3 +20,5 @@ LaTeX Modeler is proprietary software (see `LICENSE`), but it includes the open-
 | [Tauri](https://tauri.app) 2 and its Rust and JavaScript packages | desktop app | MIT or Apache License 2.0 | © Tauri Programme within The Commons Conservancy |
 
 MathJax, jsPDF, JSZip, PDF.js and PeerJS are redistributed unmodified (live presenting on pages uses the same pinned copy of PeerJS as board mode) (board mode keeps its own copy of MathJax 3.2.2 in `board/lib/`). Exported interactive HTML pages contain MathJax and three.js and carry a notice naming them and their licenses.
+
+The embeddable viewer (`embed.html`, `render.html` and `public/player/`) and the `latexmodeler` Python package contain MathJax, three.js, jsPDF and svg2pdf.js, unmodified, with their license texts (in `public/licenses/`, and in the Python package's `_viewer/` folder).

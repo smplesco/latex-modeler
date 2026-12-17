@@ -5,6 +5,8 @@ import { extraBuiltins } from './extras';
 import { physicsBuiltins } from './physics';
 import { Qty, showQty, texQty, qtySqrt, qtyTo, qtyValue, quantity, unitFor, dimName } from './units';
 import { mechanicsBuiltins } from './mechanics';
+import { Cpx, CFUNCS, cabs, carg, cconj, texCpx, cfinite } from './cpx';
+import { complexBuiltins } from './cplots';
 
 import { PAGES, PAGE_STYLES, STAGES } from './pages';
 export { PAGES, PAGE_STYLES, STAGES };
@@ -45,21 +47,9 @@ export function axoMat(yaw: number, tilt: number) {
   return rotM.x(tilt).mulM(S).mulM(rotM.z(-Math.PI / 2 - yaw));
 }
 
-// special functions
-export function gamma(x: number): number {
-  if (x < 0.5) return Math.PI / (Math.sin(Math.PI * x) * gamma(1 - x));
-  const g = 7, c = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
-  x -= 1; let a = c[0]; const t = x + g + 0.5;
-  for (let i = 1; i < 9; i++) a += c[i] / (x + i);
-  return Math.sqrt(2 * Math.PI) * Math.pow(t, x + 0.5) * Math.exp(-t) * a;
-}
-export function erf(x: number) {
-  const s = Math.sign(x); x = Math.abs(x);
-  const t = 1 / (1 + 0.3275911 * x);
-  const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
-  return s * y;
-}
-export const fact = (n: number) => (Number.isInteger(n) && n >= 0 && n <= 170) ? (() => { let r = 1; for (let i = 2; i <= n; i++) r *= i; return r; })() : gamma(n + 1);
+// special functions live in special.ts (so the algebra engine can use them without loading the page language)
+import { gamma, erf, fact } from './special';
+export { gamma, erf, fact };
 
 export function makeBuiltins(ctx: any): Record<string, any> {
   // line: where the user wrote the call (outermost user-function call site); inner: the line that actually drew it
@@ -251,5 +241,24 @@ export function makeBuiltins(ctx: any): Record<string, any> {
   Object.assign(B, extraBuiltins(ctx, add, ink, W, B));
   Object.assign(B, physicsBuiltins(ctx, add, ink, W, B));
   Object.assign(B, mechanicsBuiltins(ctx, add, ink, W, B));
+  // ---- complex numbers: i, and the maths functions also take complex arguments (principal branches)
+  for (const name of Object.keys(CFUNCS)) {
+    const real = B[name], cf = CFUNCS[name];
+    if (real) B[name] = (...a: any[]) => (a[0] instanceof Cpx ? cf(a[0]) : real(...a));
+  }
+  const realAbs = B.abs, realFmt = B.fmt, realIsnan = B.isnan;
+  const cpxArg = (z: any, what: string): Cpx => z instanceof Cpx ? z : new Cpx(num(z, what), 0);
+  Object.assign(B, {
+    i: new Cpx(0, 1),
+    complex: (a: any, b: any = 0) => new Cpx(num(a, 'real part'), num(b, 'imaginary part')),
+    polar: (r: any, th: any) => new Cpx(num(r, 'modulus') * m.cos(num(th, 'angle')), r * m.sin(th)),
+    re: (z: any) => cpxArg(z, 're').re, im: (z: any) => cpxArg(z, 'im').im,
+    arg: (z: any) => carg(cpxArg(z, 'arg')), conj: (z: any) => cconj(cpxArg(z, 'conj')),
+    abs: (v: any) => (v instanceof Cpx ? cabs(v) : realAbs(v)),
+    fmt: (x: any, d = 2) => (x instanceof Cpx ? texCpx(x, num(d, 'fmt digits')) : realFmt(x, d)),
+    isnan: (x: any) => (x instanceof Cpx ? +!cfinite(x) : realIsnan(x)),
+    iscomplex: (x: any) => +(x instanceof Cpx),
+  });
+  Object.assign(B, complexBuiltins(ctx, add, ink, W, B));
   return B;
 }

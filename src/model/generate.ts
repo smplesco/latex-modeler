@@ -144,6 +144,7 @@ function asDomain(s: Node): { name: string | null; range: [number, number] } | n
 }
 
 // ---------------------------------------------------------------- entry point
+import { complexSpec, complexPage } from './complexpage';
 export function autoModel(latex: string): ModelResult {
   const warnings: string[] = [];
   let stmts: Node[];
@@ -172,6 +173,11 @@ export function autoModel(latex: string): ModelResult {
       const law = recognizeLaw(latex);
       if (law) return { ok: true, kind: 'law', title: law.law.name, detected: `physics law (${law.law.topic.toLowerCase()}), solved for ${law.target.replace(/_/g, '')}`, code: lawPage(law, latex), warnings };
     } catch { /* not a law we know: model it as maths */ }
+  }
+  // a function of the complex variable z (f(z) = …, w = \sqrt{z}), or a complex number such as e^{i\pi}
+  if (!Object.keys(domains).length) {
+    const cs = complexSpec(main);
+    if (cs) return complexPage(cs, latex, inputTex, warnings);
   }
   // \frac{d}{dx}(…) on its own: the derivative worked out rule by rule; a linear or quadratic equation: solved step by step
   if (main.length === 1 && !Object.keys(domains).length) {

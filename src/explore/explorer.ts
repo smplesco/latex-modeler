@@ -9,12 +9,13 @@ import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
 import { Viewer } from '../render/viewer';
 import { runProgram, tweakables, RunCtx } from '../lang/interp';
 import { Vec, isObj, truthy } from '../lang/values';
+import { Cpx, asCpx, cabs, carg, showCpx } from '../lang/cpx';
 import { contourLines } from '../geom/marching';
 import { injectExplorerCSS } from './explorer.css';
 import type { ExploreTarget } from './chips';
 import { pageBase } from '../pagefile';
 
-const HQ: Record<string, number> = { splot: 110, psurf: 110, isoplot: 48, pplot: 3000, fplot: 2400, cplot: 380, region: 320 };
+const HQ: Record<string, number> = { splot: 110, psurf: 110, isoplot: 48, pplot: 3000, fplot: 2400, cplot: 380, region: 320, domaincolor: 260, csurf: 120, riemannsphere: 110, riemannsurf: 56 };
 const RANGE_CONSTS = /^[XYZTUV][01]$/;
 const C = { red: '#d64545', green: '#2e9e5b', blue: '#1f6fd1', orange: '#e08a1e', purple: '#8a4fd6', grey: '#8a939d' };
 export const fmtNum = (v: number) => (!isFinite(v) ? (Number.isNaN(v) ? 'undefined' : v > 0 ? '∞' : '−∞')
@@ -474,7 +475,7 @@ export class Explorer {
     let rec = v.pickAt(cx, cy);
     const hook = rec?.prim?.hook != null ? this.ctx.hooks[rec.prim.hook] : null;
     // wireframe lines sit on the surface: probe the surface underneath them
-    if (rec && hook && rec.kind !== 'area' && ['splot', 'psurf', 'isoplot'].includes(hook.name)) {
+    if (rec && hook && rec.kind !== 'area' && ['splot', 'psurf', 'isoplot', 'csurf', 'riemannsurf'].includes(hook.name)) {
       const hk = rec.prim.hook; const areas = v.picks.filter(r => r.kind === 'area' && r.prim?.hook === hk);
       const objs = areas.flatMap(a => a.objs); const hit0 = this.rayHit(objs, cx, cy);
       if (hit0) rec = areas.find(a => a.objs.includes(hit0.object)) ?? rec;
@@ -496,6 +497,39 @@ export class Explorer {
     if (hook.name === 'splot') return this.probeSurface(hook, hit);
     if (hook.name === 'psurf') return this.probePsurf(hook, hit, rec!.prim);
     if (hook.name === 'isoplot') return this.probeIso(hook, hit);
+    if (['csurf', 'riemannsphere', 'riemannsurf'].includes(hook.name)) return this.probeComplex(hook, hit);
+  }
+  /** a complex function's value: f(z) as a + bi, its modulus and its phase */
+  private cval(f: any, z: Cpx) { const w = asCpx(this.call(f, [z])); return w ?? new Cpx(NaN, NaN); }
+  private cLines(name: string, z: Cpx, w: Cpx) {
+    return [`z = ${showCpx(z)}`, '', `${name}(z) = ${showCpx(w)}`, `|${name}(z)| = ${fmtNum(cabs(w))}`, `arg ${name}(z) = ${fmtNum(carg(w))}  (${fmtNum(carg(w) * 180 / Math.PI)}°)`];
+  }
+  private probeComplex(h: any, hit: THREE.Intersection) {
+    const p = this.EF._inv(hit.point.toArray()); const P = this.EF._raw(p);
+    this.ov.sphere(P, 1.1, C.red);
+    if (h.name === 'riemannsphere') {
+      // back down from the sphere to the plane
+      const k = 1 / Math.max(1e-9, Math.hypot(p[0], p[1], p[2])), X = p[0] * k, Y = p[1] * k, Z = p[2] * k;
+      const z = Z > 1 - 1e-9 ? new Cpx(Infinity, Infinity) : new Cpx(X / (1 - Z), Y / (1 - Z));
+      const w = this.cval(h.args[0], z);
+      this.ov.label(P, `z = ${showCpx(z)}`);
+      this.lastProbe = { p, text: `z = ${showCpx(z)}, f(z) = ${showCpx(w)}` };
+      this.read(['on the Riemann sphere: 0 at the bottom, ∞ at the top', '', ...this.cLines('f', z, w)].join('\n'));
+      return;
+    }
+    const z = new Cpx(p[0], p[1]);
+    if (h.name === 'riemannsurf') {
+      const ht = String(isObj(h.args[1]) && h.args[1].height || '');
+      this.ov.label(P, `z = ${showCpx(z)}`);
+      this.lastProbe = { p, text: `z = ${showCpx(z)}, height ${fmtNum(p[2])}` };
+      this.read([`z = ${showCpx(z)}`, '', `w = ${String(h.args[0])}`, `height ${ht || 'Re w or Im w'} = ${fmtNum(p[2])}`, '', 'each sheet is one value of w; the sheets join', 'where going round a branch point', 'carries one value into the next'].join('\n'));
+      return;
+    }
+    const w = this.cval(h.args[0], z);
+    this.ov.line([P, this.EF._raw([p[0], p[1], this.EF.floor])], C.red, 1.2, true);
+    this.ov.label(P, `|f| = ${fmtNum(cabs(w))}`);
+    this.lastProbe = { p, text: `f(${showCpx(z)}) = ${showCpx(w)}` };
+    this.read(this.cLines('f', z, w).join('\n'));
   }
 
   private probeSurface(h: any, hit: THREE.Intersection) {
@@ -624,6 +658,11 @@ export class Explorer {
         lines.push('', `f(x)   = ${fmtNum(best.fy)}`, `f'(x)  = ${fmtNum(m)}`, `f''(x) ≈ ${fmtNum(m2)}`);
         this.lastProbe = { p: [x, best.fy, 0], text: `f(${fmtNum(x)}) = ${fmtNum(best.fy)}, f' = ${fmtNum(m)}` };
       }
+    }
+    for (const h of this.hooksOf('domaincolor').slice(0, 1)) {
+      const z = new Cpx(x, y), w = this.cval(h.args[0], z);
+      lines.push('', `f(z) = ${showCpx(w)}`, `|f(z)| = ${fmtNum(cabs(w))}`, `arg f(z) = ${fmtNum(carg(w))}  (${fmtNum(carg(w) * 180 / Math.PI)}°)`);
+      this.lastProbe = { p: [x, y, 0], text: `f(${showCpx(z)}) = ${showCpx(w)}` };
     }
     for (const h of this.hooksOf('cplot')) lines.push(`G(x, y) = ${fmtNum(this.num(h.args[0], [x, y]) - ((isObj(h.args[1]) && h.args[1].level) || 0))}`);
     for (const h of this.hooksOf('region')) lines.push(`inside the region: ${truthy(this.call(h.args[0], [x, y])) ? 'yes' : 'no'}`);

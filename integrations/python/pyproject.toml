@@ -1,0 +1,39 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "latexmodeler"
+version = "0.1.0"
+description = "Live LaTeX Modeler figures in Jupyter, Quarto and HTML, and static SVG/PDF/PNG figures for papers"
+readme = "README.md"
+requires-python = ">=3.9"
+# The Python code is MIT. The bundled LaTeX Modeler viewer (latexmodeler/_viewer/) is free to redistribute
+# unmodified under its own licence: see LICENSE and latexmodeler/_viewer/PLAYER-LICENSE.txt.
+license = { text = "MIT (Python code); LaTeX Modeler Player License (bundled viewer)" }
+authors = [{ name = "smplesco" }]
+classifiers = [
+  "Framework :: Jupyter",
+  "License :: Other/Proprietary License",
+  "Programming Language :: Python :: 3",
+  "Topic :: Scientific/Engineering :: Visualization",
+]
+dependencies = []
+
+[project.optional-dependencies]
+# static figures (SVG, PDF, PNG) are drawn in a headless browser: pip install "latexmodeler[static]" && playwright install chromium
+static = ["playwright>=1.40"]
+# FigureWidget: a figure Python can update live (Jupyter, Colab, VS Code, marimo)
+widget = ["anywidget>=0.9"]
+
+[project.scripts]
+latexmodeler = "latexmodeler.cli:main"
+
+[project.urls]
+Homepage = "https://latexmodeler.app/"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+latexmodeler = ["_viewer/*", "widget.js"]

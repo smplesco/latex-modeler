@@ -1,0 +1,29 @@
+// Riemann surfaces — the sheets of √z, ∛z and log z, and where they join up.
+page("A4 landscape", "paper")
+duration(6)
+
+tex("\textbf{Riemann surfaces}", (148.5, 196), {size: 18})
+text("Each z has several values of w. Above every z there is one point per value; going round the branch point takes you to the next sheet.", (148.5, 186), {size: 9, color: "#555", maxw: 250})
+line((20, 178), (277, 178), {width: 0.3})
+
+A = frame3d((56, 112), 54, (-2, 2), (-2, 2), (-1.6, 1.6), {labels: ["\mathrm{Re}\,z", "\mathrm{Im}\,z", "\mathrm{Re}\,w"], ticks: 4})
+riemannsurf(A, "\sqrt{z}", {r: 2})
+tex("w = \sqrt{z}", (56, 58), {size: 12})
+text("2 sheets: once round 0 and you are on the other one", (56, 50), {size: 8, color: "#777"})
+
+B = frame3d((148.5, 112), 54, (-2, 2), (-2, 2), (-1.3, 1.3), {labels: ["\mathrm{Re}\,z", "\mathrm{Im}\,z", "\mathrm{Re}\,w"], ticks: 4})
+riemannsurf(B, "z^{1/3}", {r: 2})
+tex("w = \sqrt[3]{z}", (148.5, 58), {size: 12})
+text("3 sheets: three times round to get back", (148.5, 50), {size: 8, color: "#777"})
+
+C = frame3d((241, 112), 54, (-2, 2), (-2, 2), (-9.5, 9.5), {labels: ["\mathrm{Re}\,z", "\mathrm{Im}\,z", "\mathrm{Im}\,w"], ticks: 4})
+riemannsurf(C, "\log z", {r: 2, sheets: 1})
+tex("w = \log z", (241, 58), {size: 12})
+tex("\text{endless: a spiral staircase, } 2\pi i \text{ higher each turn}", (241, 50), {size: 8, color: "#777"})
+
+// a point walks round the branch point on the square-root surface (press play)
+s = 2 * pi * 2 * t / 6
+zt = polar(1.3, s)
+wt = polar(sqrt(1.3), s / 2)
+dot(A.map((re(zt), im(zt), re(wt))), {r: 1.1, color: "#d64545"})
+tex("\theta = " + fmt(s, 2), (56, 42), {size: 8, color: "#d64545"})

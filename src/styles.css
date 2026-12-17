@@ -98,6 +98,8 @@ button,select,input{font:inherit;color:inherit}
 #gl{position:relative;flex:1;min-height:0;cursor:grab;touch-action:none}
 #gl.dragging{cursor:grabbing}
 #gl.picking{cursor:pointer}
+#gl.dragmode.picking{cursor:grab}
+#gl.grabbing #pickTip,#gl.dragmode #hint{display:none}
 #pickTip{position:absolute;pointer-events:none;background:#0b3a57;color:#d8f0ff;border:1px solid #36b4ff;font-family:var(--mono);font-size:11px;padding:2px 7px;border-radius:4px;opacity:0;transition:opacity .12s;white-space:nowrap;z-index:4}
 #gl canvas{display:block;width:100%;height:100%}
 #hint{position:absolute;left:10px;bottom:10px;font-size:11px;color:#9aa0a6;background:rgba(20,21,23,.78);padding:5px 9px;border-radius:5px;pointer-events:none;transition:opacity .6s;line-height:1.5}

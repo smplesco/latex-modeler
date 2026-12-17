@@ -182,6 +182,7 @@ primary    = NUMBER | STRING | "true" | "false" | NAME
     <tr><td>string</td><td><code>"x^2"</code></td><td>Text, usually LaTeX.</td></tr>
     <tr><td>vector</td><td><code>(x, y)</code>, <code>(x, y, z)</code>, <code>(x,)</code></td><td>One or more numbers. Points on the page and in 3D are vectors. <code>.x</code>, <code>.y</code> and <code>.z</code> read components (a missing one reads as 0).</td></tr>
     <tr><td>matrix</td><td><code>mat((1, 2), (3, 4))</code></td><td>Always 3×3. A matrix made from two rows is padded with the identity.</td></tr>
+    <tr><td>complex number</td><td><code>3 + 2*i</code>, <code>complex(3, 2)</code></td><td>Made from the built-in <code>i</code>. Works with <code>+ - * / ^</code>, <code>==</code> and the maths functions; read with <code>re</code>, <code>im</code>, <code>abs</code> and <code>arg</code>. It can't go inside a vector.</td></tr>
     <tr><td>list</td><td><code>[1, "a", (0, 0)]</code></td><td>Any values. Ranges like <code>0..5</code> are lists.</td></tr>
     <tr><td>options</td><td><code>{color: "red", width: 0.3}</code></td><td>Named values, read with <code>.name</code>. Mostly passed as the last argument of a built-in function.</td></tr>
     <tr><td>function</td><td><code>x =&gt; x^2</code>, <code>f(x) = …</code></td><td>Built-in functions and user functions. User functions are closures.</td></tr>
@@ -189,7 +190,7 @@ primary    = NUMBER | STRING | "true" | "false" | NAME
   </tbody>
 </table>
 <h3>Truth</h3>
-<p><code>0</code>, <code>nan</code>, nothing, <code>""</code> and <code>[]</code> are false. Every other value is true.</p>
+<p><code>0</code>, <code>nan</code>, the complex number 0, nothing, <code>""</code> and <code>[]</code> are false. Every other value is true.</p>
 <h3>Operators</h3>
 <table>
   <thead><tr><th>Operator</th><th>Works on</th><th>Result</th></tr></thead>
@@ -200,6 +201,7 @@ primary    = NUMBER | STRING | "true" | "false" | NAME
     <tr><td><code>/</code></td><td>numbers; vector or matrix by a number</td><td>Quotient</td></tr>
     <tr><td><code>%</code></td><td>numbers</td><td>Remainder with the sign of the divisor (<code>-7 % 3</code> is <code>2</code>)</td></tr>
     <tr><td><code>^</code></td><td>numbers</td><td>Power</td></tr>
+    <tr><td><code>+ - * / ^</code></td><td>a complex number with a complex or plain number</td><td>Complex arithmetic; <code>^</code> is the principal power <code>exp(b·log a)</code>, exact for whole exponents. Complex numbers can't be compared with <code>&lt;</code> or <code>&gt;</code>.</td></tr>
     <tr><td><code>&lt; &gt; &lt;= &gt;=</code></td><td>numbers</td><td><code>1</code> or <code>0</code></td></tr>
     <tr><td><code>== !=</code></td><td>anything</td><td>Numbers and strings compare by value, vectors component by component (to within 10<sup>−12</sup>), everything else by identity, so two separate lists with the same items are not equal</td></tr>
     <tr><td><code>&amp;&amp; ||</code></td><td>anything</td><td>Short-circuit: <code>a &amp;&amp; b</code> gives <code>a</code> if it is false and otherwise <code>b</code>; <code>a || b</code> gives <code>a</code> if it is true and otherwise <code>b</code></td></tr>
@@ -272,6 +274,9 @@ primary    = NUMBER | STRING | "true" | "false" | NAME
   <tr><td class="sig"><code>smoothstep(a, b, x)</code>, <code>ease(x)</code></td><td>Smooth 0→1 ramps (<code>ease</code> is cubic in and out on <code>[0, 1]</code>)</td></tr>
   <tr><td class="sig"><code>rad(deg) deg(rad)</code></td><td>Angle conversion</td></tr>
   <tr><td class="sig"><code>isnan(x)</code></td><td><code>1</code> unless <code>x</code> is a finite number</td></tr>
+  <tr><td class="sig"><code>i</code>, <code>complex(a, b)</code>, <code>polar(r, θ)</code></td><td>The imaginary unit; the complex number <code>a + bi</code>; the complex number <code>r·e<sup>iθ</sup></code></td></tr>
+  <tr><td class="sig"><code>re(z) im(z) abs(z) arg(z) conj(z)</code></td><td>Real and imaginary parts, modulus, argument in (−π, π], conjugate</td></tr>
+  <tr><td class="sig"><code>iscomplex(x)</code></td><td><code>1</code> for a complex number. The trigonometric, hyperbolic and inverse functions, <code>sqrt cbrt exp log log10 log2 gamma fact sinc</code> and <code>fmt</code> also take complex numbers (principal branches: <code>log</code> has its imaginary part in (−π, π], <code>sqrt</code> has a real part ≥ 0). Plain numbers keep real behaviour: <code>sqrt(-1)</code> is <code>nan</code>, <code>sqrt(-1 + 0*i)</code> is <code>i</code>.</td></tr>
   <tr><td class="sig"><code>rand(i, seed)</code></td><td>A repeatable pseudo-random number in <code>[0, 1)</code>: the same <code>i</code> and <code>seed</code> always give the same number</td></tr>
 </tbody></table>
 
@@ -343,6 +348,17 @@ primary    = NUMBER | STRING | "true" | "false" | NAME
   <tr><td class="sig"><code>splot(B, f, opts)</code></td><td>The surface <code>z = f(x, y)</code> with floor contours. <code>n</code>, <code>wire</code>, <code>wireColor</code>, <code>wireWidth</code>, <code>floor</code>, <code>levels</code> (9), <code>colormap</code>, <code>fill</code>, <code>opacity</code>, <code>clip</code></td></tr>
   <tr><td class="sig"><code>psurf(B, g, (u0, u1), (v0, v1), opts)</code></td><td>The parametric surface <code>g(u, v)</code>. <code>n</code>, <code>nv</code>, <code>colorBy</code> (<code>"u"</code> or <code>"v"</code>), <code>colormap</code>, <code>fill</code>, <code>opacity</code>, <code>wire</code>, <code>wireColor</code>, <code>wireWidth</code></td></tr>
   <tr><td class="sig"><code>isoplot(B, G, opts)</code></td><td>The implicit surface <code>G(x, y, z) = level</code>. <code>level</code> (0), <code>n</code>, <code>fill</code>, <code>opacity</code>, <code>colormap</code></td></tr>
+</tbody></table>
+
+<h3>Complex functions</h3>
+<p><code>f</code> is a function of one complex number, such as <code>f(z) = (z^2 - 1) / (z^2 + 1)</code>. In domain colouring the hue is the phase of <code>f(z)</code> (red at 0, then yellow, green, cyan, blue and magenta anticlockwise), zeros are black, poles are white, and the brightness steps each time <code>|f|</code> doubles.</p>
+<table><tbody>
+  <tr><td class="sig"><code>domaincolor(F, f, opts)</code></td><td>Domain colouring of <code>f</code> over a 2D frame, whose x and y are Re z and Im z, under its axes. <code>n</code> (120), <code>rings</code> (true), <code>opacity</code></td></tr>
+  <tr><td class="sig"><code>csurf(B, f, opts)</code></td><td>The surface of <code>|f(z)|</code> over the z-plane, coloured by phase. <code>height</code> (<code>"abs"</code>, <code>"re"</code>, <code>"im"</code> or <code>"logabs"</code>), <code>n</code> (72), <code>rings</code> (false), <code>clip</code> (<code>"cap"</code>: values above the frame are flattened into a pale lid; <code>true</code>: left out; <code>false</code>: drawn anyway), <code>wire</code>, <code>wireColor</code>, <code>wireWidth</code>, <code>opacity</code></td></tr>
+  <tr><td class="sig"><code>riemannsphere(B, f, opts)</code></td><td>The unit sphere at the frame's origin, domain-coloured by <code>f</code> through stereographic projection: 0 at the bottom, ∞ at the top, the unit circle as the equator. Use <code>frame3d</code> with <code>{style: "none", equal: true}</code>. <code>n</code> (72), <code>rings</code>, <code>grid</code>, <code>gridColor</code></td></tr>
+  <tr><td class="sig"><code>stereo(z)</code></td><td>The point of that sphere above <code>z</code>, as a vector to pass to <code>B.map</code></td></tr>
+  <tr><td class="sig"><code>riemannsurf(B, tex, opts)</code></td><td>The Riemann surface of a multivalued function written in LaTeX, such as <code>"\sqrt{z^2-1}"</code> or <code>"\log z"</code>: every sheet over a disc, joined where one continues another. Height Re w (Im w for logarithms and inverse trigonometric functions). <code>height</code> (<code>"re"</code>, <code>"im"</code> or <code>"abs"</code>), <code>r</code> (radius), <code>square</code>, <code>n</code> (40), <code>sheets</code> (1: sheets drawn either side of the principal one, for logarithms), <code>wire</code>, <code>wireColor</code>, <code>wireWidth</code>, <code>opacity</code></td></tr>
+  <tr><td class="sig"><code>sheets(tex)</code>, <code>branchval(tex, z, k)</code></td><td>How many values the LaTeX function has at a point; its value on branch <code>k</code> (0 is the principal value)</td></tr>
 </tbody></table>
 
 <h3>Readers' controls and slides</h3>

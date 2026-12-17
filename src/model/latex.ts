@@ -14,7 +14,7 @@ const FUNCS: Record<string, string> = {
   sinh: 'sinh', cosh: 'cosh', tanh: 'tanh', coth: 'coth', sech: 'sech', csch: 'csch',
   arsinh: 'asinh', arcsinh: 'asinh', asinh: 'asinh', arcosh: 'acosh', arccosh: 'acosh', acosh: 'acosh', artanh: 'atanh', arctanh: 'atanh', atanh: 'atanh',
   exp: 'exp', ln: 'ln', log: 'ln', lg: 'log10', sgn: 'sign', sign: 'sign', signum: 'sign', erf: 'erf', max: 'max', min: 'min', det: 'det',
-  sinc: 'sinc', floor: 'floor', ceil: 'ceil', round: 'round', abs: 'abs', sqrt: 'sqrt', cbrt: 'cbrt', atan2: 'atan2', Gamma: 'gamma', gamma: 'gamma',
+  Re: 're', Im: 'im', arg: 'arg', Arg: 'arg', Log: 'ln', conj: 'conj', sinc: 'sinc', floor: 'floor', ceil: 'ceil', round: 'round', abs: 'abs', sqrt: 'sqrt', cbrt: 'cbrt', atan2: 'atan2', Gamma: 'gamma', gamma: 'gamma',
 };
 const WORD_FUNCS = new Set(Object.keys(FUNCS).filter(k => !['Gamma', 'gamma'].includes(k)));
 const INVERSE: Record<string, string> = { sin: 'asin', cos: 'acos', tan: 'atan', cot: 'acot', sec: 'asec', csc: 'acsc', sinh: 'asinh', cosh: 'acosh', tanh: 'atanh' };
@@ -372,7 +372,7 @@ class LP {
           if (sub) return { ...s, n: (s as any).n + '_' + sub.name, tex: `${wrapTex}_{${sub.tex}}` } as Node;
           return s;
         }
-        return inner;
+        return name === 'bar' || name === 'overline' ? fn('conj', inner) : inner;
       }
       case 'dot': case 'ddot': {
         const inner = this.braced();

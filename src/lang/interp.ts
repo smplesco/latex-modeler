@@ -1,6 +1,6 @@
 // Tree-walking evaluator for page programs (.lmdl files).
 import { Qty, quantity } from './units';
-import { BdError, Vec, Mat, Closure, binop, truthy, typeName, isObj } from './values';
+import { BdError, Vec, Mat, Closure, Cpx, binop, truthy, typeName, isObj } from './values';
 import { lex, Parser } from './parser';
 import { makeBuiltins, PAGE_STYLES } from './builtins';
 import type { Control, Slide, Ask } from './extras';
@@ -100,7 +100,7 @@ function makeInterpreter(ctx: RunCtx, root: Env) {
       case 'Tuple': {
         const vals = n.items.map((x: any) => evalNode(x, env));
         let fig = 0;
-        vals.forEach((v: any) => { if (typeof v !== 'number') throw new BdError(`vector components must be numbers, got ${typeName(v)}${v instanceof Qty ? ': use value(x) for its number, or value(x, "unit") for it in a unit' : ''}`, n.line); });
+        vals.forEach((v: any) => { if (typeof v !== 'number') throw new BdError(`vector components must be numbers, got ${typeName(v)}${v instanceof Qty ? ': use value(x) for its number, or value(x, "unit") for it in a unit' : v instanceof Cpx ? ': use re(z) and im(z) for its parts' : ''}`, n.line); });
         return new Vec(vals, fig);
       }
       case 'List': return n.items.map((x: any) => evalNode(x, env));
@@ -121,6 +121,7 @@ function makeInterpreter(ctx: RunCtx, root: Env) {
         if (n.op === '!') return +!truthy(a);
         if (typeof a === 'number') return -a;
         if (a instanceof Qty) return new Qty(-a.v, a.d, a.u);
+        if (a instanceof Cpx) return new Cpx(-a.re, -a.im);
         if (a instanceof Vec) return new Vec(a.c.map(x => -x), a.fig);
         if (a instanceof Mat) return a.map(x => -x);
         throw new BdError(`can't negate ${typeName(a)}`, n.line);
