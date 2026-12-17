@@ -27,6 +27,9 @@ export interface VRHost {
 
 /** does this browser offer immersive VR? (Quest Browser, Safari on Vision Pro, Chrome or Edge with a PC headset) */
 export async function vrSupported(): Promise<boolean> {
+  // inside an iframe that wasn't given xr-spatial-tracking (an embedded figure), asking would only log a policy violation
+  const policy = (document as any).permissionsPolicy ?? (document as any).featurePolicy;
+  try { if (policy?.allowsFeature && !policy.allowsFeature('xr-spatial-tracking')) return false; } catch { /* ignore */ }
   try { return !!(navigator as any).xr && await (navigator as any).xr.isSessionSupported('immersive-vr'); } catch { return false; }
 }
 
