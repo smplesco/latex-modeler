@@ -1095,7 +1095,7 @@ const dragEdit = new DragEdit(viewer, {
     if (valsChanged) d.vals = vals && Object.keys(vals).length ? { ...vals } : undefined;
     d.text = editor.value;
     compile(false);
-    if (valsChanged) live?.state();
+    if (valsChanged) sendState();
     if (!final) return;
     const before = dragStart; dragStart = null;
     if (before !== editor.value) {
@@ -1113,7 +1113,7 @@ const dragEdit = new DragEdit(viewer, {
       if (!done || ta.value !== after) ta.value = after;
       editor.refresh(); ta.scrollTop = st; editor.sync();
       d.text = editor.value; persist(); updateTabs();
-      clearTimeout(liveDocT); liveDocT = window.setTimeout(() => live?.doc(), 400);
+      clearTimeout(liveDocT); liveDocT = window.setTimeout(() => sendDoc(), 400);
       if (line) editor.goTo(line);
     } else persist();
   },
@@ -1232,6 +1232,35 @@ $('bAR').onclick = async () => {
     else { toast('opening AR…'); await ar.quickLook(viewer, docName()); }
   } catch (e: any) { toast(e?.message || String(e)); }
 };
+
+// ------------------------------------------------------------------ VR (Quest, Vision Pro, PC headsets)
+let inVR = false;
+(async () => { const { vrSupported } = await import('./render/vr'); if (await vrSupported()) $('bVR').style.display = $('wVR').style.display = ''; })().catch(() => {});
+$('bVR').onclick = async () => {
+  if (!lastCtx || inVR) return;
+  if (ink.on) setInk(false);
+  try {
+    const vr = await import('./render/vr');
+    inVR = true;
+    await vr.startVR(viewer, {
+      step: () => advance(performance.now()),
+      // watching someone present live: the presenter drives the slides and timeline
+      buttons: () => watching ? [] : [
+        { id: 'play', label: playing ? '❚❚ Pause' : '▶ Play' },
+        ...(slideList.length > 1 ? [{ id: 'prev', label: '‹' }, { id: 'next', label: '›' }] : []),
+      ],
+      press: id => {
+        if (id === 'play') setPlaying(!playing);
+        else if (id === 'prev') setSlide((doc()?.slide ?? 0) - 1);
+        else if (id === 'next') setSlide((doc()?.slide ?? 0) + 1);
+      },
+      recognize: watching ? undefined : async strokes => (await import('./hand/recognize')).toLatex(strokes),
+      useTex: tex => { mIn.value = tex; modelIt(); },
+    });
+  } catch (e: any) { toast(e?.message || String(e)); }
+  finally { inVR = false; lastFrame = performance.now(); viewer.dirty = true; }
+};
+$('wVR').onclick = () => $('bVR').click();
 
 // ------------------------------------------------------------------ live presenting
 let live: LiveHost | null = null, liveDocT = 0;
@@ -1448,13 +1477,18 @@ function leaveClass(keep: boolean) {
 
 // ------------------------------------------------------------------ main loop
 let lastFrame = performance.now();
-function frame(now: number) {
-  requestAnimationFrame(frame);
-  const dt = Math.min(0.1, (now - lastFrame) / 1000); lastFrame = now;
+/** everything but drawing: the timeline, ink fading, live presenting (the VR view calls this from its own loop) */
+function advance(now: number) {
+  const dt = Math.min(0.1, Math.max(0, now - lastFrame) / 1000); lastFrame = now;
   if (playing) { let t = tCur + dt; if (t >= duration) t %= duration; setTime(t); viewer.dirty = true; }
   ink.tick(now);
   if (live?.viewers) live.state();   // throttled, and only sends when something changed
   if (teach?.online) teach.state();
+}
+function frame(now: number) {
+  requestAnimationFrame(frame);
+  if (inVR) return;   // the headset draws (and advances) while VR is on
+  advance(now);
   if (rec) viewer.dirty = true;   // recording: keep frames coming even when nothing moves
   viewer.tick();
   chips.position();
