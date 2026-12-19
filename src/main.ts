@@ -29,7 +29,8 @@ registerOffline();
 import type { ModelResult } from './model/generate';
 import { getPlatform, Platform } from './platform';
 import { REFERENCE } from './ui/reference';
-import { shareLink, readShare, shareFragment, APP_URL } from './share';
+import { shareLink, readShare, shareFragment, appBase, APP_URL } from './share';
+import { cloudConfigured, canSignIn, getCloud, parseShortLink, type CloudUser, type CloudPage } from './cloud';
 import { joinInk, splitInk, inkSVG } from './inkfile';
 import { record, supportedFormats, type RecFormat } from './render/record';
 import type { Explorer } from './explore/explorer';
@@ -41,7 +42,7 @@ const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replac
 
 // ------------------------------------------------------------------ documents
 // example docs remember which library page they came from (src), so they can be reverted and stay clean until edited
-interface Doc { id: string; name: string; text: string; saved: string; path?: string; example?: boolean; src?: string; ink?: Stroke[]; inkSaved?: string; /** a page someone is presenting live to us (not kept between visits) */ live?: boolean; /** slider and toggle values the reader set */ vals?: Record<string, number>; /** the slide being shown */ slide?: number }
+interface Doc { id: string; name: string; text: string; saved: string; path?: string; example?: boolean; src?: string; ink?: Stroke[]; inkSaved?: string; /** a page someone is presenting live to us (not kept between visits) */ live?: boolean; /** slider and toggle values the reader set */ vals?: Record<string, number>; /** the slide being shown */ slide?: number; /** id of the page in the user's cloud library */ cloud?: string }
 const STORE = 'lm.session.v3', OLD_STORE = 'bdraw.session.v2';
 let docs: Doc[] = [], current = '';          // current = '' → the start screen (or a board tab, when boardCur is set)
 /** boards open as tabs next to pages: each runs board mode in its own frame, which keeps its state while you switch */
@@ -215,7 +216,7 @@ function showHome() {
   lookPop.classList.remove('show'); $('bLook').classList.remove('on');
   if (explorer?.isOpen) explorer.close();
   updateTabs(); persist();
-  home.refresh(); home.el.classList.add('show'); home.el.scrollTop = 0;
+  home.refresh(); home.refreshCloud(); home.el.classList.add('show'); home.el.scrollTop = 0;
   status('ready'); problems = []; renderPanel();
 }
 // ---- board tabs
@@ -302,18 +303,24 @@ async function closeDoc(d: Doc) {
 }
 async function saveDoc(d = doc(), saveAs = false): Promise<boolean> {
   if (!d) { toast('open a page first'); return false; }
+  // signed in on the web, Save goes to the cloud library (Shift-click still downloads a file); a cloud page always goes back there
+  const toCloud = !saveAs && !!cloudUser && (!!d.cloud || (!d.path && platform.kind === 'web'));
+  if (!saveAs && d.cloud && !cloudUser) { toast('sign in to save this page to your cloud library (Shift-click Save for a file)'); return false; }
   try {
-    const r = await platform.saveFile(d.name, joinInk(d.text, d.ink), d.example ? undefined : d.path, saveAs || !!d.example);
+    let r: { name: string; path?: string; cloud?: string } | null;
+    if (toCloud) { const c = await getCloud(); r = { name: d.name, cloud: await c.savePage({ id: d.example ? undefined : d.cloud, name: d.name, text: joinInk(d.text, d.ink) }) }; }
+    else r = await platform.saveFile(d.name, joinInk(d.text, d.ink), d.example ? undefined : d.path, saveAs || !!d.example);
     if (!r) return false;
     if (d.example) {   // an example is never overwritten: the saved file becomes its own page and the example goes back to normal
       const text = d.text; d.text = original(d) ?? d.text;
-      const i = docs.indexOf(d); const nd: Doc = { id: 'd' + Date.now().toString(36), name: r.name, text, saved: text, path: r.path, ink: d.ink, inkSaved: d.ink?.length ? JSON.stringify(d.ink) : undefined };
+      const i = docs.indexOf(d); const nd: Doc = { id: 'd' + Date.now().toString(36), name: r.name, text, saved: text, path: r.path, cloud: r.cloud, ink: d.ink, inkSaved: d.ink?.length ? JSON.stringify(d.ink) : undefined };
       d.ink = undefined;   // the ink went with the saved copy
       docs.splice(i + 1, 0, nd); if (current === d.id) openDoc(nd.id);
       if (d.text === original(d) && i >= 0) docs.splice(docs.indexOf(d), 1);   // the untouched example tab isn't needed any more
     }
-    else { d.name = r.name; d.path = r.path; d.saved = d.text; d.inkSaved = inkKey(d) || undefined; }
-    updateTabs(); persist(); toast(platform.kind === 'desktop' ? `saved ${r.path ?? r.name}` : `downloaded ${r.name}`);
+    else { d.name = r.name; d.path = r.path; d.cloud = r.cloud ?? d.cloud; d.saved = d.text; d.inkSaved = inkKey(d) || undefined; }
+    updateTabs(); persist(); toast(toCloud ? `saved ${r.name} to your cloud library` : platform.kind === 'desktop' ? `saved ${r.path ?? r.name}` : `downloaded ${r.name}`);
+    if (toCloud && !current) home.refresh();
     return true;
   } catch (e: any) { toast('save failed: ' + (e.message || e)); return false; }
 }
@@ -322,7 +329,11 @@ async function saveDoc(d = doc(), saveAs = false): Promise<boolean> {
 const thumbs = new Thumbs();
 const home = new Home($('app'), {
   thumbs,
-  openDocs: () => docs.map(d => ({ id: d.id, name: d.name, text: d.text, dirty: isDirty(d), where: d.example ? 'example · ' + (byKey(d.src)?.title ?? '') : d.path ?? 'not saved to a file yet' })),
+  cloud: () => (cloudConfigured() ? { signedIn: !!cloudUser, canSignIn: canSignIn(), pages: cloudPages } : null),
+  openCloud: id => openCloudPage(id),
+  deleteCloud: id => deleteCloudPage(id),
+  signIn: () => cloudSignIn(),
+  openDocs: () => docs.map(d => ({ id: d.id, name: d.name, text: d.text, dirty: isDirty(d), where: d.example ? 'example · ' + (byKey(d.src)?.title ?? '') : d.cloud ? 'in your cloud library' : d.path ?? 'not saved to a file yet' })),
   resume: id => openDoc(id),
   create: (name, src) => { addDoc(name, src, undefined, src); },
   openExample,
@@ -913,6 +924,87 @@ function importTikzDialog() {
   $('xImp').onclick = async () => { if (!ta.value.trim()) { ta.focus(); return; } if (await importTikzText(ta.value)) closeModal(); };
 }
 
+// ---- the cloud (Firebase): sign-in, a page library that follows you between devices, short share links
+let cloudUser: CloudUser | null = null, cloudPages: CloudPage[] | null = null, stopPages: (() => void) | null = null;
+const CLOUD_SEEN = 'lm.cloud';   // set once someone has signed in here: Firebase then loads at start-up to restore it
+function initCloud() {
+  if (!cloudConfigured()) return;
+  const btn = $('bAcct'), menu = $('acctMenu');
+  if (canSignIn()) btn.classList.add('on');
+  btn.onclick = e => {
+    if ((e.target as HTMLElement).closest('.menu')) return;
+    if (!cloudUser) { cloudSignIn(); return; }
+    menu.innerHTML = `<div class="who">Signed in as <b>${esc(cloudUser.name)}</b>${cloudUser.email && cloudUser.email !== cloudUser.name ? '<br>' + esc(cloudUser.email) : ''}</div>
+      <div data-a="lib">Your cloud library <small>${cloudPages ? cloudPages.length + ' page' + (cloudPages.length === 1 ? '' : 's') : ''}</small></div>
+      <div data-a="out">Sign out</div>`;
+    menu.querySelectorAll<HTMLElement>('[data-a]').forEach(el => el.onclick = ev => {
+      ev.stopPropagation(); menu.classList.remove('show');
+      if (el.dataset.a === 'lib') { showHome(); $('hCloud').scrollIntoView({ block: 'start' }); }
+      else getCloud().then(c => c.signOut()).then(() => toast('signed out: your cloud pages stay in the cloud, and open tabs stay open here'));
+    });
+    menu.classList.toggle('show');
+  };
+  document.addEventListener('click', e => { if (!(e.target as HTMLElement).closest('#bAcct')) menu.classList.remove('show'); });
+  let seen = false; try { seen = !!localStorage.getItem(CLOUD_SEEN); } catch { /* ignore */ }
+  // the sign-in window has to open straight from the click, so Firebase is loaded ahead of time (soon after start-up)
+  const load = () => getCloud().then(c => { c.onUser(onCloudUser); if (c.user) onCloudUser(c.user); }).catch(e => console.warn('cloud:', e));
+  if (seen) load(); else if (canSignIn()) setTimeout(load, 2500);
+}
+function onCloudUser(u: CloudUser | null) {
+  if (u?.uid === cloudUser?.uid && (u ? stopPages : true)) return;
+  cloudUser = u; stopPages?.(); stopPages = null; cloudPages = null;
+  const label = $('acctLabel');
+  if (u) {
+    try { localStorage.setItem(CLOUD_SEEN, '1'); } catch { /* ignore */ }
+    label.innerHTML = `<span class="av">${u.photo ? `<img src="${esc(u.photo)}" alt="" referrerpolicy="no-referrer">` : esc(u.name.slice(0, 1).toUpperCase())}</span>`;
+    $('bAcct').title = 'Signed in as ' + u.name; $('bAcct').classList.add('on');
+    $('shareSub').textContent = 'a short link, or the page inside a link';
+    let dropped = false; stopPages = () => { dropped = true; };   // set now, so a second sign-in event doesn't watch twice
+    getCloud().then(c => {
+      if (dropped) return;
+      stopPages = c.watchPages(pages => { cloudPages = pages; syncCloudTabs(pages); if (!current) home.refreshCloud(); }, e => toast('cloud library: ' + e.message));
+    });
+  } else {
+    try { localStorage.removeItem(CLOUD_SEEN); } catch { /* ignore */ }
+    label.textContent = 'Sign in'; $('bAcct').title = 'Sign in to keep your pages in the cloud';
+    if (!canSignIn()) $('bAcct').classList.remove('on');
+    $('shareSub').textContent = 'the page inside a link — nothing uploaded';
+  }
+  if (!current) home.refreshCloud();
+}
+async function cloudSignIn() {
+  if (!canSignIn()) { toast('sign in on the web version for now: the desktop app opens your cloud pages there'); return; }
+  try { const c = await getCloud(); await c.signIn(); if (c.user) { onCloudUser(c.user); toast(`signed in as ${c.user.name}: Save now keeps pages in your cloud library`); } }
+  catch (e: any) { toast(e.message || String(e)); }
+}
+/** a page changed on another device: open tabs without local edits follow it; a page deleted elsewhere stays open as an unsaved page */
+function syncCloudTabs(pages: CloudPage[]) {
+  let changed = false;
+  for (const d of docs) {
+    if (!d.cloud) continue;
+    const p = pages.find(x => x.id === d.cloud);
+    if (!p) { d.cloud = undefined; d.saved = ''; d.inkSaved = undefined; changed = true; continue; }
+    if (isDirty(d) || joinInk(d.text, d.ink) === p.text) continue;
+    const fd = fileDoc(p.name, p.text);
+    d.name = p.name; d.text = d.saved = fd.text; d.ink = fd.extra.ink; d.inkSaved = fd.extra.inkSaved; changed = true;
+    if (d.id === current) openDoc(d.id);
+  }
+  if (changed) { updateTabs(); persist(); }
+}
+function openCloudPage(id: string) {
+  const open = docs.find(d => d.cloud === id); if (open) { openDoc(open.id); return; }
+  const p = cloudPages?.find(x => x.id === id); if (!p) { toast('that page is no longer in your cloud library'); return; }
+  const fd = fileDoc(p.name, p.text);
+  addDoc(fd.name, fd.text, undefined, fd.text, { ...fd.extra, cloud: id });
+}
+async function deleteCloudPage(id: string) {
+  const p = cloudPages?.find(x => x.id === id); if (!p) return;
+  const r = await ask(`Delete “${p.name}” from your cloud library?`, 'It goes from every device you sign in on. Links you shared from it keep working. This can’t be undone.', ['Cancel', 'Delete']);
+  if (r !== 'Delete') return;
+  try { await (await getCloud()).deletePage(id); toast(`deleted ${p.name} from your cloud library`); }
+  catch (e: any) { toast('could not delete: ' + (e.message || e)); }
+}
+
 // ---- share links: the page's code travels inside the link itself
 async function exportShare() {
   let url: string;
@@ -925,6 +1017,24 @@ async function exportShare() {
     <div class="row" style="margin-top:10px"><span>${url.length.toLocaleString()} characters</span><button class="vbtn" id="xClose">Close</button><button class="vbtn" id="xOpen">Open in new tab</button><button class="vbtn primary" id="xCopy">Copy link</button></div>`);
   const inp = $<HTMLInputElement>('xLink'); inp.onfocus = () => inp.select();
   $('xClose').onclick = closeModal;
+  // short links: the page is stored in the cloud under a short id (signed in only, so the free quota can't be spammed)
+  if (cloudConfigured() && (cloudUser || canSignIn())) {
+    const b = document.createElement('button'); b.className = 'vbtn'; b.id = 'xShort';
+    b.textContent = cloudUser ? 'Make a short link' : 'Sign in for a short link';
+    $('xCopy').before(b);
+    b.onclick = async () => {
+      if (!cloudUser) { await cloudSignIn(); if (!cloudUser) return; }
+      b.disabled = true; b.textContent = 'Making a short link…';
+      try {
+        const id = await (await getCloud()).makeLink(docName(), joinInk(editor.value, doc()?.ink));
+        url = appBase() + '#p=' + id; inp.value = url;
+        const note = $('mbox').querySelector('p'); if (note) note.innerHTML = 'A short link to a copy of this page as it is now (later edits are not included). Anyone with the link can open it; nobody can find it without the link.';
+        b.remove();
+        try { await navigator.clipboard.writeText(url); toast('short link copied'); } catch { inp.focus(); inp.select(); }
+        const len = $('mbox').querySelector('.row span'); if (len) len.textContent = url.length + ' characters';
+      } catch (e: any) { b.disabled = false; b.textContent = 'Make a short link'; toast('could not make a short link: ' + (e.message || e)); }
+    };
+  }
   $('xOpen').onclick = () => window.open(url, '_blank');
   $('xCopy').onclick = async () => { try { await navigator.clipboard.writeText(url); toast('link copied'); } catch { inp.focus(); inp.select(); toast('press Ctrl+C to copy'); } };
 }
@@ -987,15 +1097,26 @@ async function openShared(hash: string): Promise<boolean> {
   let sh: { name: string; source: string } | null = null;
   try { sh = await readShare(hash); } catch (e: any) { toast('this share link is damaged: ' + (e.message || e)); return false; }
   if (!sh) return false;
+  openSharedPage(sh); return true;
+}
+/** open a short link (#p=<id>): the page is kept in the cloud under that id */
+async function openShortLink(id: string): Promise<boolean> {
+  let sh: { name: string; source: string } | null = null;
+  flashStatus('opening a shared page…');
+  try { sh = await (await getCloud()).readLink(id); } catch (e: any) { toast('could not open this link: ' + (e.message || e)); return false; }
+  if (!sh) { toast('this link no longer exists'); return false; }
+  openSharedPage(sh); return true;
+}
+function openSharedPage(sh: { name: string; source: string }) {
   const fd = fileDoc(sh.name, sh.source), key = fd.extra.inkSaved ?? '';
   const same = docs.find(d => d.text === fd.text && inkKey(d) === key);
   if (same) openDoc(same.id); else addDoc(fd.name, fd.text, undefined, fd.text, fd.extra.ink ? { ink: fd.extra.ink } : {});
   flashStatus('opened a shared page'); toast(`opened shared page “${docName()}” — it's your own copy now`);
-  return true;
 }
 window.addEventListener('hashchange', () => {
   const wt = parseWatch(location.hash); if (wt) { if (!watching) startWatching(wt); return; }
   if (/^#s=/.test(location.hash)) { openShared(location.hash); return; }
+  const short = parseShortLink(location.hash); if (short && cloudConfigured()) { openShortLink(short); return; }
   let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { return; }
   if (!h) { if (current) showHome(); return; }
   const open = docs.find(d => slug(d.name) === h), ex = LIBRARY.find(e => slug(e.file) === h || e.key === byKey(h)?.key);
@@ -1506,11 +1627,12 @@ async function boot() {
   const init = launched ? null : await platform.initialFile();
   if (init?.board) { location.replace('./board/?openfile=1'); return; }   // a .screenboard file opens in board mode
   let target = '';
+  const shortId = cloudConfigured() ? parseShortLink(location.hash) : null;
   const shareHash = /^#s=/.test(location.hash) ? location.hash : '';
   const watchTarget = parseWatch(location.hash);
   const classTarget = /^#class=/.test(location.hash) ? (await import('./class/net')).parseClass(location.hash) : null;
   if (init) { const ex = docs.find(d => d.path === init.path); if (ex) target = ex.id; else { const fd = fileDoc(init.name, init.text, init.path); const d: Doc = { id: 'f' + Date.now(), name: fd.name, text: fd.text, saved: fd.text, path: fd.path, ...fd.extra }; docs.push(d); target = d.id; } }
-  else if (!shareHash && !watchTarget && !classTarget) {
+  else if (!shareHash && !shortId && !watchTarget && !classTarget) {
     let h = ''; try { h = decodeURIComponent(location.hash.slice(1)); } catch { /* ignore */ }
     if (h) {
       const open = docs.find(d => slug(d.name) === h);
@@ -1523,8 +1645,9 @@ async function boot() {
   if (classTarget) joinClass(classTarget);
   else if (watchTarget) startWatching(watchTarget);
   else if (target) openDoc(target);
-  else if (!current && !(shareHash && await openShared(shareHash))) showHome();
+  else if (!current && !(shareHash && await openShared(shareHash)) && !(shortId && await openShortLink(shortId))) showHome();
+  initCloud();
   requestAnimationFrame(frame);
-  (window as any).__bdraw = { get explorer() { return explorer; }, openExplore, chips, compile, setTime, viewer, get autoModel() { return modeller?.autoModel; }, modelIt, get problems() { return problems; }, get ctx() { return lastCtx; }, exportSVG: () => lastCtx && exportSVG(lastCtx), openDoc, docs: () => docs, editor, get live() { return live; }, get teach() { return teach; }, get pupil() { return pupil; }, setSlide, load: (c: string) => addDoc('test' + PAGE_EXT, c, undefined, c), showHome, home, thumbs, openExample };
+  (window as any).__bdraw = { get explorer() { return explorer; }, openExplore, chips, compile, setTime, viewer, get autoModel() { return modeller?.autoModel; }, modelIt, get problems() { return problems; }, get ctx() { return lastCtx; }, exportSVG: () => lastCtx && exportSVG(lastCtx), openDoc, docs: () => docs, editor, get live() { return live; }, get teach() { return teach; }, get pupil() { return pupil; }, setSlide, get cloudUser() { return cloudUser; }, get cloudPages() { return cloudPages; }, getCloud, saveDoc, openCloudPage, load: (c: string) => addDoc('test' + PAGE_EXT, c, undefined, c), showHome, home, thumbs, openExample };
 }
 boot().catch(e => { const l = $('loading'); if (l) l.innerHTML = `<div style="color:#f88;padding:20px">Failed to start: ${esc(String(e?.message || e))}</div>`; console.error(e); });

@@ -24,6 +24,11 @@ export interface HomeHost {
   /** start the guided tour */
   tour(): void;
   quickEquations: { label: string; tex: string }[];
+  /** the signed-in user's cloud pages (null: not signed in, or no cloud in this build) */
+  cloud(): { signedIn: boolean; canSignIn: boolean; pages: { id: string; name: string; text: string; updated: number }[] | null } | null;
+  openCloud(id: string): void;
+  deleteCloud(id: string): void;
+  signIn(): void;
 }
 
 type Tab = 'new' | 'maths' | 'physics' | 'tools' | 'boards';
@@ -68,6 +73,7 @@ export class Home {
         <button class="vbtn primary" id="hTourGo">Start the tour</button><button class="tbx" id="hTourX" title="Hide this (the Tour button stays at the top)">×</button>
       </div>
       <section id="hOpen"></section>
+      <section id="hCloud"></section>
       <div class="ltabs" role="tablist">${TABS.map(([k, l]) => `<button role="tab" class="ltab" data-t="${k}">${esc(l)}${n[k] ? ` <small>${n[k]}</small>` : ''}</button>`).join('')}
         <input id="hFind" type="search" placeholder="Search all examples" spellcheck="false"></div>
       <p class="lintro" id="hIntro"></p>
@@ -259,6 +265,28 @@ export class Home {
     sec.innerHTML = `<div class="shead"><h2>Continue</h2><span>${docs.length === 1 ? 'the page you have open' : `the ${docs.length} pages you have open`}</span></div><div class="grid"></div>`;
     const g = sec.querySelector('.grid')!;
     for (const d of docs) g.appendChild(this.card(d.name, d.where, d.dirty ? 'unsaved changes' : '', d.text, () => this.host.resume(d.id), d.dirty ? ' <span class="dot">●</span>' : ''));
+  }
+  /** "Your cloud library": the signed-in user's pages, on every device they sign in on */
+  refreshCloud() {
+    const sec = this.el.querySelector<HTMLElement>('#hCloud'); if (!sec) return;
+    const c = this.host.cloud();
+    if (!c || (!c.signedIn && !c.canSignIn)) { sec.innerHTML = ''; return; }
+    if (!c.signedIn) {
+      if (store.get('lm.cloudHint')) { sec.innerHTML = ''; return; }
+      sec.innerHTML = `<div class="tourban cloudban"><div class="tbi">☁</div><div class="tbt"><b>Keep your pages in the cloud</b><span>Sign in with Google to open your pages on any device and share them with short links. Optional: everything else works without an account.</span></div><button class="vbtn primary" id="hSignIn">Sign in</button><button class="tbx" id="hCloudX" title="Hide this (Sign in stays at the top right)">×</button></div>`;
+      sec.querySelector<HTMLElement>('#hSignIn')!.onclick = () => this.host.signIn();
+      sec.querySelector<HTMLElement>('#hCloudX')!.onclick = () => { store.set('lm.cloudHint', '1'); sec.innerHTML = ''; };
+      return;
+    }
+    const pages = c.pages;
+    sec.innerHTML = `<div class="shead"><h2>Your cloud library</h2><span>${pages === null ? 'loading…' : pages.length ? `${pages.length} page${pages.length === 1 ? '' : 's'}, on every device you sign in on` : 'empty so far: Save a page while signed in and it lands here'}</span></div><div class="grid"></div>`;
+    const g = sec.querySelector('.grid')!;
+    for (const p of pages ?? []) {
+      const card = this.card(p.name, 'saved ' + ago(p.updated), 'cloud', p.text, () => this.host.openCloud(p.id));
+      const x = document.createElement('button'); x.className = 'cdel'; x.title = 'Delete from your cloud library'; x.textContent = '×';
+      x.onclick = e => { e.stopPropagation(); this.host.deleteCloud(p.id); };
+      card.appendChild(x); g.appendChild(card);
+    }
   }
   focusEquation() { this.el.querySelector<HTMLInputElement>('#hEq')?.focus(); }
   scrollToTemplates() { this.show('new'); this.el.querySelector('.ltabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }

@@ -12,3 +12,4 @@ integrations/python/dist/
 *.egg-info/
 __pycache__/
 dist-python/
+dist-emu

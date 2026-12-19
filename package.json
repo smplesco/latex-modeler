@@ -18,7 +18,10 @@
     "test:class": "node tests/class-smoke.mjs",
     "test:embed": "node tests/embed-smoke.mjs",
     "build:python": "npm run vendor && npm run build:player && node scripts/bundle-python.mjs",
-    "test:vr": "node tests/vr-smoke.mjs"
+    "test:vr": "node tests/vr-smoke.mjs",
+    "build:emu": "npm run vendor && npm run build:player && VITE_FIREBASE_EMULATOR=1 vite build --outDir dist-emu",
+    "test:rules": "npx -y firebase-tools@15 emulators:exec --only firestore \"node tests/cloud-rules.mjs\"",
+    "test:cloud": "npm run build:emu && npx -y firebase-tools@15 emulators:exec --only auth,firestore \"node tests/cloud-smoke.mjs\""
   },
   "dependencies": {
     "@fontsource/inter": "^5.1.0",
@@ -26,6 +29,7 @@
     "@tauri-apps/api": "^2.1.1",
     "@tauri-apps/plugin-dialog": "^2.0.1",
     "@tauri-apps/plugin-fs": "^2.0.1",
+    "firebase": "^13.5.1",
     "gifenc": "^1.0.3",
     "jspdf": "4.2.1",
     "mathjax": "3.2.2",
@@ -34,6 +38,7 @@
     "three": "0.160.0"
   },
   "devDependencies": {
+    "@firebase/rules-unit-testing": "^6.0.0",
     "@tauri-apps/cli": "^2.1.0",
     "@types/node": "^22.20.5",
     "@types/three": "0.160.0",
