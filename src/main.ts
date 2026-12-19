@@ -13,6 +13,7 @@ import { EXAMPLES as LIBRARY, byKey, type LibItem } from './library';
 import { PAGES, PAGE_STYLES, STAGES } from './lang/pages';
 import { Home, TOUR_DONE } from './ui/home';
 import { Tour } from './ui/tour';
+import { mountNewsBanner, hideNewsBanner, newsHTML } from './ui/whatsnew';
 import { AudioTrace } from './ui/audio';
 import { Thumbs } from './ui/thumbs';
 import { Ink, type Stroke } from './render/ink';
@@ -412,6 +413,18 @@ function ask(title: string, body: string, buttons: string[]): Promise<string | n
     $('mbox').querySelectorAll('button').forEach(b => (b.onclick = () => { closeModal(); res((b as HTMLElement).dataset.b!); }));
   });
 }
+// ---- What's new (from the banner, or the version in the status bar)
+function openNews() {
+  hideNewsBanner(); viewer.resize();
+  modal(newsHTML(APP_URL, !!current && !doc()?.live));
+  $('mbox').querySelectorAll<HTMLElement>('[data-news]').forEach(b => b.onclick = () => {
+    const k = b.dataset.news!; closeModal();
+    if (k === 'drag') { const ex = byKey('examples/getting-started/first-page.lmdl'); if (!current || doc()?.live) { if (ex) openExample(ex); } setDrag(true); }
+    else if (k === 'complex') { showHome(); home.show('maths', 'complex'); home.el.querySelector('.ltabs')?.scrollIntoView({ block: 'start' }); }
+    else if (k === 'embed' || k === 'class') doExport(k);
+  });
+}
+$('sVer').onclick = openNews;
 let toastT = 0;
 function toast(msg: string) { const t = $('toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = window.setTimeout(() => t.classList.remove('show'), 2600); }
 
@@ -1520,6 +1533,8 @@ async function boot() {
   }
   renderPanel();
   viewer.resize();
+  // the "What's new" banner: not for students joining a class or people watching a presenter
+  if (!classTarget && !watchTarget) { mountNewsBanner($('app'), { open: openNews }); viewer.resize(); }
   if (classTarget) joinClass(classTarget);
   else if (watchTarget) startWatching(watchTarget);
   else if (target) openDoc(target);
