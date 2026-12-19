@@ -34,11 +34,12 @@ export async function shareFragment(name: string, source: string): Promise<strin
   if (canZip()) return 's=z' + b64url(await pipe(json, new CompressionStream('deflate-raw')));
   return 's=u' + b64url(json);
 }
+/** the address links should open: the web app the user is on, or the public site from the desktop app */
+export const appBase = () => (typeof location !== 'undefined' && /^https?:$/.test(location.protocol) && !/tauri/i.test(location.host)
+  ? location.origin + location.pathname : APP_URL);
 /** a full share link; on the web it points at the app the user is on, elsewhere at the public site */
 export async function shareLink(name: string, source: string): Promise<string> {
-  const here = typeof location !== 'undefined' && /^https?:$/.test(location.protocol) && !/tauri/i.test(location.host)
-    ? location.origin + location.pathname : APP_URL;
-  return here + '#' + await shareFragment(name, source);
+  return appBase() + '#' + await shareFragment(name, source);
 }
 /** decode a location.hash; null when it isn't a share link */
 export async function readShare(hash: string): Promise<{ name: string; source: string } | null> {

@@ -1,0 +1,38 @@
+rules_version = '2';
+// Firestore security rules. One Firebase project can serve several apps: each app keeps its data under
+// apps/<app id>/, and anything not matched below is closed. Paste this into Firebase console → Firestore → Rules
+// (or deploy it with `npx firebase-tools deploy --only firestore:rules`).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function textOk(t, max) { return t is string && t.size() <= max; }
+    function nameOk(n) { return n is string && n.size() > 0 && n.size() <= 80; }
+
+    // ---- LaTeX Modeler
+    // each user's own page library: only they can read or change it
+    match /apps/latex-modeler/users/{uid}/pages/{page} {
+      allow read, delete: if signedIn() && request.auth.uid == uid;
+      allow create, update: if signedIn() && request.auth.uid == uid
+        && page.matches('^[A-Za-z0-9]{8,40}$')
+        && request.resource.data.keys().hasOnly(['name', 'text', 'updated'])
+        && nameOk(request.resource.data.name)
+        && textOk(request.resource.data.text, 800000)
+        && request.resource.data.updated == request.time;
+    }
+    // short share links: anyone with the id can open one, nobody can list them, and they never change.
+    // Only signed-in users can make them, so the free quota can't be filled anonymously; owners can delete theirs.
+    match /apps/latex-modeler/links/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if signedIn()
+        && id.matches('^[A-Za-z0-9]{10}$')
+        && request.resource.data.keys().hasOnly(['n', 's', 'owner', 'created'])
+        && nameOk(request.resource.data.n)
+        && textOk(request.resource.data.s, 800000)
+        && request.resource.data.owner == request.auth.uid
+        && request.resource.data.created == request.time;
+      allow update: if false;
+      allow delete: if signedIn() && resource.data.owner == request.auth.uid;
+    }
+  }
+}

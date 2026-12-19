@@ -207,6 +207,18 @@ button,select,input{font:inherit;color:inherit}
 .tourban .tbx:hover{color:#fff;background:#ffffff14}
 #hOpen .grid{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(170px,190px);overflow-x:auto;padding-bottom:6px}
 #hOpen .card .th{aspect-ratio:16/9}
+#hCloud .card .th{aspect-ratio:16/9}
+#hCloud .card{position:relative}
+#hCloud .cdel{position:absolute;top:6px;right:6px;width:24px;height:24px;border-radius:50%;border:0;background:#000a;color:#ddd;font-size:15px;line-height:1;cursor:pointer;opacity:0;transition:opacity .15s}
+#hCloud .card:hover .cdel,#hCloud .card:focus-within .cdel{opacity:1}
+#hCloud .cdel:hover{background:#b33;color:#fff}
+.cloudban{margin:0 0 26px}
+#bAcct{display:none}
+#bAcct.on{display:inline-block}
+#bAcct .av{display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;background:var(--accent);color:#06263a;font-weight:700;font-size:11px;vertical-align:middle;overflow:hidden}
+#bAcct .av img{width:100%;height:100%;object-fit:cover}
+#acctMenu{right:0;left:auto;min-width:220px}
+#acctMenu .who{padding:6px 12px 8px;color:#9aa;font-size:11.5px;cursor:default;border-bottom:1px solid #333}
 #hOpen .card .meta{padding:8px 10px 10px}
 .ltabs{display:flex;align-items:flex-end;gap:2px;border-bottom:1px solid #303136;margin:0 0 12px;position:sticky;top:0;background:#1a1b1e;z-index:3;padding-top:8px}
 .ltab{background:none;border:0;border-bottom:2px solid transparent;color:#a3a7ad;font-size:14px;font-weight:600;padding:9px 14px 10px;cursor:pointer;margin-bottom:-1px}
